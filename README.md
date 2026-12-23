@@ -73,6 +73,8 @@ The app runs on Render's free plan and keeps people in a free Supabase database.
    asks for it. Any user name works.
 
 - **Database:** people live in a `jyotish` schema, which Supabase's web API does not publish, with row security on.
+- **Checking a deployment:** after a push, the `jyotish` schema appears in Supabase under **Table Editor**, and the migration
+  under **Database > Migrations**. If not, check the GitHub integration in step 2 and push again.
 - **Changing the tables:** run `npx supabase migration new <name>`, write the SQL in the new file, and push. Never edit a file
   that has been pushed. Push table changes before code that needs them, because Supabase and Render deploy separately.
 - **Pauses:** Render sleeps after 15 idle minutes and wakes on the next visit. Supabase may pause a free project after about a
