@@ -1,0 +1,18 @@
+"""Runs the app: python -m jyotish [port]. It answers only on this computer unless a host name and password are set."""
+import os
+import sys
+
+import uvicorn
+
+from .api.access import access_from_environment
+from .api.app import create_app
+
+
+def main() -> None:
+    access = access_from_environment()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8300))
+    uvicorn.run(create_app(access=access), host="0.0.0.0" if access.online else "127.0.0.1", port=port)
+
+
+if __name__ == "__main__":
+    main()

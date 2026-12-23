@@ -1,0 +1,65 @@
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
+from zoneinfo import ZoneInfo, available_timezones
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ..constants import FIRST_DAY
+from ..storage.people import Person
+
+ZONES = available_timezones()
+
+
+class PersonIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=80)
+    gender: Literal["Female", "Male", "Other"]
+    birth_date: date
+    birth_time: time
+    place: str = Field(min_length=1, max_length=120)
+    lat: float = Field(ge=-89.9, le=89.9)
+    lon: float = Field(ge=-180, le=180)
+    timezone: str = "Asia/Kolkata"
+    tz_offset: float | None = Field(default=None, ge=-14, le=14)  # required only when timezone is "fixed"
+    notes: str = Field(default="", max_length=2000)
+
+    @field_validator("birth_date")
+    @classmethod
+    def _supported_year(cls, value: date) -> date:
+        if value < FIRST_DAY:
+            raise ValueError(f"Birth year must be {FIRST_DAY.year} or later")
+        return value
+
+    @field_validator("birth_time")
+    @classmethod
+    def _local_time(cls, value: time) -> time:
+        if value.tzinfo:
+            raise ValueError("Give the local clock time without an offset")
+        return value.replace(microsecond=0)
+
+    @model_validator(mode="after")
+    def _zone_and_past(self):
+        if self.timezone == "fixed":
+            if self.tz_offset is None:
+                raise ValueError("Give the UTC offset")
+        elif self.timezone not in ZONES:
+            raise ValueError("Unknown time zone")
+        if self.local - timedelta(hours=self.offset) > datetime.now(timezone.utc).replace(tzinfo=None):
+            raise ValueError("Birth time is in the future")
+        return self
+
+    @property
+    def local(self) -> datetime:
+        return datetime.combine(self.birth_date, self.birth_time)
+
+    @property
+    def offset(self) -> float:
+        """Offset in force at the place on the birth date, including daylight saving."""
+        if self.timezone == "fixed":
+            return self.tz_offset
+        return self.local.replace(tzinfo=ZoneInfo(self.timezone)).utcoffset().total_seconds() / 3600
+
+    def to_person(self) -> Person:
+        return Person(name=self.name, gender=self.gender, birth_local=self.local.isoformat(), place=self.place,
+                      lat=self.lat, lon=self.lon, timezone=self.timezone, tz_offset=self.offset, notes=self.notes)

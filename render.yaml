@@ -1,0 +1,21 @@
+# Render Blueprint. In Render: New > Blueprint, then choose this repository.
+services:
+  - type: web
+    name: kosthaka-vishleshana
+    runtime: docker
+    region: singapore
+    # Free costs nothing, but saved people are erased whenever the service sleeps, restarts or redeploys.
+    # To keep them: change free to starter (paid) and remove the # from the disk lines and JYOTISH_DATA_DIR.
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: JYOTISH_PASSWORD
+        generateValue: true
+      - key: JYOTISH_TIMEZONE # decides which day "today" is
+        value: Asia/Kolkata
+    # - key: JYOTISH_DATA_DIR
+    #   value: /data
+    # disk:
+    #   name: library
+    #   mountPath: /data
+    #   sizeGB: 1
