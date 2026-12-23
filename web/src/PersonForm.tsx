@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, coordinates, offset, useApi, type Person, type Place } from './api'
 import { DateField, today } from './DateField'
 import { PlaceField } from './PlaceField'
-import { Loading, Problem, useMeta, useTitle } from './ui'
+import { Field, Loading, Problem, useAccount, useMeta, useTitle } from './ui'
+import { isUnsaved } from './unsaved'
 
 const BLANK = {
   name: '', gender: '', birth_date: '', birth_time: '', place: '', lat: '', lon: '',
@@ -30,21 +31,6 @@ export function EditPerson() {
   }} />
 }
 
-interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'children'> {
-  label: string; id: string; error?: string; hint?: string
-  children?: (props: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode
-}
-function Field({ label, error, hint, id, children, ...input }: FieldProps) {
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
-  const props = { id, 'aria-invalid': error ? true as const : undefined, 'aria-describedby': describedBy }
-  return <div className="field">
-    <label htmlFor={id}>{label}</label>
-    {children ? children(props) : <input {...props} {...input} />}
-    {hint && <p className="hint" id={`${id}-hint`}>{hint}</p>}
-    {error && <p className="field-error" id={`${id}-error`}>{error}</p>}
-  </div>
-}
-
 function check(v: Values, manual: boolean): Errors {
   const errors: Errors = {}
   if (!v.name.trim()) errors.name = 'Enter a name'
@@ -62,6 +48,8 @@ function check(v: Values, manual: boolean): Errors {
 
 function Form({ initial, id }: { initial: Values; id?: string }) {
   const { timezones, first_day } = useMeta()
+  const { accounts, username } = useAccount()
+  const canSave = !accounts || Boolean(username)
   const navigate = useNavigate()
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<Errors>({})
@@ -89,14 +77,14 @@ function Form({ initial, id }: { initial: Values; id?: string }) {
     document.getElementById(Object.keys(found)[0])?.focus()
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function save(event: FormEvent | null, path = id ? `/people/${id}` : canSave ? '/people' : '/unsaved') {
+    event?.preventDefault()
     const missing = check(values, manual)
     if (Object.keys(missing).length) return show(missing)
     setErrors({})
     setSaving(true)
     try {
-      const saved = await api<Person>(id ? `/people/${id}` : '/people', {
+      const saved = await api<Person>(path, {
         method: id ? 'PUT' : 'POST',
         body: {
           ...values, lat: Number(values.lat), lon: Number(values.lon),
@@ -112,8 +100,8 @@ function Form({ initial, id }: { initial: Values; id?: string }) {
   }
 
   return <main className="page narrow">
-    <h1>{id ? 'Edit birth details' : 'Add a person'}</h1>
-    <form onSubmit={save} noValidate>
+    <h1>{id ? 'Edit birth details' : canSave ? 'Add a person' : 'Read a chart'}</h1>
+    <form onSubmit={e => save(e)} noValidate>
       {errors.form && <p className="problem" role="alert">{errors.form}</p>}
       <Field label="Name" {...field('name')} maxLength={80} autoComplete="off" />
       <Field label="Gender" id="gender" error={errors.gender}>{props =>
@@ -150,9 +138,12 @@ function Form({ initial, id }: { initial: Values; id?: string }) {
       <Field label="Notes (optional)" id="notes" error={errors.notes}>{props =>
         <textarea {...props} rows={3} maxLength={2000} value={values.notes} onChange={set('notes')} />}</Field>
       <div className="actions">
-        <button className="button primary" disabled={saving}>{saving ? 'Saving…' : id ? 'Save changes' : 'Save and open chart'}</button>
+        <button className="button primary" disabled={saving}>{saving ? 'Working…'
+          : id ? (isUnsaved(id) ? 'Update chart' : 'Save changes') : canSave ? 'Save and open chart' : 'Open chart'}</button>
+        {!id && canSave && <button type="button" className="button" disabled={saving} onClick={() => save(null, '/unsaved')}>Open without saving</button>}
         <Link className="button quiet" to={id ? `/people/${id}` : '/'}>Cancel</Link>
       </div>
+      {!id && !canSave && <p className="hint">This chart will not be saved. <Link to="/sign-in">Sign in</Link> first if you want to keep it.</p>}
     </form>
   </main>
 }

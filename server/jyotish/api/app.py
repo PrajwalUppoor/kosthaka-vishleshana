@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import ENGINE_VERSION
@@ -23,19 +24,18 @@ from ..reading.day_reading import read_day
 from ..reading.varga_reading import read_vargas
 from ..reading.vocabulary import GLOSSARY, HOUSES
 from ..rules.matching import compare
+from ..storage.accounts import Accounts
 from ..storage.library import open_library
-from ..storage.people import LOCAL_OWNER, LibraryNotSetUp, LibraryUnavailable, PeopleRepository, Person
+from ..storage.people import LibraryNotSetUp, LibraryUnavailable, PeopleRepository, Person
 from ..storage.places import search
-from .access import Access, refusal
+from .access import Access, Limiter, from_another_site, visitor
+from .account import current_owner
+from .account import router as account_router
 from .schemas import ZONES, PersonIn
 
 WEB = Path(__file__).parents[3] / "web" / "dist"
 router = APIRouter(prefix="/api/v1")
-
-
-def current_owner() -> str:
-    """The seam for accounts: return the signed-in user's id here when logins are added."""
-    return LOCAL_OWNER
+MOST_PEOPLE = 300  # per account online, so one visitor cannot fill the shared database
 
 
 def people(request: Request) -> PeopleRepository:
@@ -69,18 +69,21 @@ def find_places(q: str = Query(max_length=120)):
     return search(q)
 
 
+def _row(p: Person) -> dict:
+    chart = compute_chart(p.birth)
+    return {"person": p, "lagna": SIGNS[chart.lagna.sign], "moon": SIGNS[chart.planet("Moon").sign],
+            "nakshatra": chart.planet("Moon").nakshatra}
+
+
 @router.get("/people")
 def list_people(repo: PeopleRepository = Depends(people), owner: str = Depends(current_owner)):
-    out = []
-    for p in repo.list(owner):
-        chart = compute_chart(p.birth)
-        out.append({"person": p, "lagna": SIGNS[chart.lagna.sign], "moon": SIGNS[chart.planet("Moon").sign],
-                    "nakshatra": chart.planet("Moon").nakshatra})
-    return out
+    return [_row(p) for p in repo.list(owner)]
 
 
 @router.post("/people", status_code=201)
-def add_person(data: PersonIn, repo: PeopleRepository = Depends(people), owner: str = Depends(current_owner)):
+def add_person(data: PersonIn, request: Request, repo: PeopleRepository = Depends(people), owner: str = Depends(current_owner)):
+    if request.app.state.access.online and len(repo.list(owner)) >= MOST_PEOPLE:
+        raise HTTPException(409, f"An account can hold {MOST_PEOPLE} people. Delete one to add another.")
     return repo.add(owner, data.to_person())
 
 
@@ -130,13 +133,82 @@ def get_day(found: Person = Depends(person), as_of: date = Depends(on_date)):
     return read_day(chart, dasha_tree(chart, found.birth), as_of, found.tz_offset)
 
 
+def _match(a: Person, b: Person, as_of: date) -> dict:
+    return {"bride": a, "groom": b, "match": compare(compute_chart(a.birth), compute_chart(b.birth), as_of)}
+
+
 @router.get("/match")
 def get_match(bride: str, groom: str, repo: PeopleRepository = Depends(people), owner: str = Depends(current_owner),
               as_of: date = Depends(on_date)):
     if bride == groom:
         raise HTTPException(422, "Choose two different people")
-    a, b = person(bride, repo, owner), person(groom, repo, owner)
-    return {"bride": a, "groom": b, "match": compare(compute_chart(a.birth), compute_chart(b.birth), as_of)}
+    return _match(person(bride, repo, owner), person(groom, repo, owner), as_of)
+
+
+# Analysing without saving. The birth details arrive in the body, never in an address that a log could keep, and nothing
+# is stored. No sign-in is needed, so the number of requests is limited.
+def analyst(request: Request) -> None:
+    if request.app.state.access.online:
+        key = f"analyse {visitor(request)}"
+        request.app.state.limiter.check(key, 240, 300)
+        request.app.state.limiter.add(key, 300)
+
+
+def unsaved(data: PersonIn, _: None = Depends(analyst)) -> Person:
+    return data.to_person()
+
+
+class MatchIn(BaseModel):
+    bride: str | PersonIn  # a saved person's id, or birth details
+    groom: str | PersonIn
+
+
+@router.post("/analyse/person")
+def analyse_person(found: Person = Depends(unsaved)):
+    return found
+
+
+@router.post("/analyse/row")
+def analyse_row(found: Person = Depends(unsaved)):
+    return _row(found)
+
+
+@router.post("/analyse/chart")
+def analyse_chart(found: Person = Depends(unsaved)):
+    return get_chart(found)
+
+
+@router.post("/analyse/reading")
+def analyse_reading(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
+    return get_reading(found, as_of)
+
+
+@router.post("/analyse/timeline")
+def analyse_timeline(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
+    return get_timeline(found, as_of, YEARS_AHEAD)
+
+
+@router.post("/analyse/day")
+def analyse_day(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
+    return get_day(found, as_of)
+
+
+@router.post("/analyse/match")
+def analyse_match(data: MatchIn, request: Request, repo: PeopleRepository = Depends(people), as_of: date = Depends(on_date),
+                  _: None = Depends(analyst)):
+    a, b = (person(side, repo, current_owner(request)) if isinstance(side, str) else side.to_person()
+            for side in (data.bride, data.groom))
+    return _match(a, b, as_of)
+
+
+def _message(error: dict) -> str:
+    match error["type"]:
+        case "string_too_short" | "too_short":
+            least = error["ctx"]["min_length"]
+            return "Fill this in" if least == 1 else f"Use at least {least} characters"
+        case "string_too_long" | "too_long":
+            return f"Use at most {error['ctx']['max_length']} characters"
+    return error["msg"].removeprefix("Value error, ")
 
 
 def _invalid(_: Request, error: RequestValidationError) -> JSONResponse:
@@ -144,7 +216,7 @@ def _invalid(_: Request, error: RequestValidationError) -> JSONResponse:
     fields = {}
     for item in error.errors():
         name = next((str(part) for part in reversed(item["loc"]) if isinstance(part, str)), "body")
-        fields.setdefault("form" if name == "body" else name, item["msg"].removeprefix("Value error, "))
+        fields.setdefault("form" if name == "body" else name, _message(item))
     return JSONResponse({"detail": "Please check the highlighted fields", "fields": fields}, 422)
 
 
@@ -161,18 +233,20 @@ def _no_tables(*_) -> JSONResponse:
 def create_app(repo: PeopleRepository | None = None, web: Path = WEB, access: Access = Access()) -> FastAPI:
     app = FastAPI(title="Jyotish", version=ENGINE_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.people = repo or open_library()
+    app.state.accounts, app.state.access, app.state.limiter = Accounts(app.state.people), access, Limiter()
     # A private app: refuse other host names so a web page cannot reach it through DNS tricks.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(access.hosts))
     app.add_exception_handler(RequestValidationError, _invalid)
     app.add_exception_handler(LibraryUnavailable, _no_library)
     app.add_exception_handler(LibraryNotSetUp, _no_tables)
     app.include_router(router)
+    app.include_router(account_router)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        if request.url.path == "/healthz":  # for the hosting service: no password and no data
+        if request.url.path == "/healthz":  # for the hosting service: no data
             return PlainTextResponse("ok")
-        response = refusal(request, access) or await call_next(request)
+        response = from_another_site(request) or await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; "
             "base-uri 'none'; frame-ancestors 'none'")

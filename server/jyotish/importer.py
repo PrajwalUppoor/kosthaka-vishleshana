@@ -1,11 +1,14 @@
 """Copies people from the written BPHS_*.md reports into the private library. Safe to run again.
 
-Usage: python -m jyotish.importer <folder>
+Usage: python -m jyotish.importer <folder> [username]
+The username says whose account to fill in the online database. At home there are no accounts, so leave it out.
 """
+import os
 import sys
 from pathlib import Path
 
 from .report_parser import find_reports, parse_report
+from .storage.accounts import Accounts
 from .storage.library import open_library
 from .storage.people import LOCAL_OWNER, PeopleRepository, Person
 
@@ -26,6 +29,17 @@ def import_reports(folder: Path, repo: PeopleRepository, owner: str = LOCAL_OWNE
     return added
 
 
+def owner_for(repo: PeopleRepository, username: str | None, online: bool) -> str:
+    if bool(username) != online:
+        sys.exit("Give the username whose account should hold these people" if online
+                 else "There are no accounts at home: leave out the username")
+    if not online:
+        return LOCAL_OWNER
+    account = Accounts(repo).find(username)
+    return account.id if account else sys.exit(f"There is no account called {username}")
+
+
 if __name__ == "__main__":
-    people = import_reports(Path(sys.argv[1]), open_library())
-    print(f"Imported {len(people)} people")
+    library = open_library()
+    owner = owner_for(library, sys.argv[2] if len(sys.argv) > 2 else None, bool(os.environ.get("JYOTISH_DATABASE_URL")))
+    print(f"Imported {len(import_reports(Path(sys.argv[1]), library, owner))} people")

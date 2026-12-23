@@ -1,7 +1,8 @@
 # Jyotish
 
-A private Vedic astrology workspace. It calculates a birth chart, explains it in plain English with a source and
-counter-evidence for each statement, and shows timing and marriage matching.
+A Vedic astrology workspace. It calculates a birth chart, explains it in plain English with a source and
+counter-evidence for each statement, and shows timing and marriage matching. It runs privately on one computer, or online
+with an account for each person. It works on phones and can be added to the home screen.
 
 ## Run
 
@@ -14,6 +15,8 @@ If PowerShell blocks scripts, use `powershell -ExecutionPolicy Bypass -File .\st
 
 People are stored in `%LOCALAPPDATA%\Jyotish\library.db`, outside this folder. Copy that file to back it up. Set
 `JYOTISH_DATA_DIR` to keep it elsewhere. The app answers only on this computer and makes no internet requests.
+
+**Without saving:** "Open without saving" reads a chart and keeps its details only in that browser tab.
 
 To import people from the written `BPHS_*Analysis.md` reports (safe to repeat), from `server/`:
 
@@ -28,8 +31,8 @@ Each layer uses only the ones before it.
 | Calculation | `server/jyotish/calc` | Positions, twenty divisional charts, dignity, Vimsopaka strength, dashas, transits, birth-time check |
 | Rules | `server/jyotish/rules` | Yogas, doshas, matching and day-transit rules, each with evidence and a source |
 | Reading | `server/jyotish/reading` | Turns the results into chapters and verdicts |
-| Storage | `server/jyotish/storage` | People library behind the `PeopleRepository` interface; offline town search |
-| API | `server/jyotish/api` | `/api/v1`: validation and ownership only |
+| Storage | `server/jyotish/storage` | People library behind the `PeopleRepository` interface; accounts; offline town search |
+| API | `server/jyotish/api` | `/api/v1`: validation, sign-in and ownership only |
 | Interface | `web/src` | React pages that use only the API |
 
 **Add a yoga:** write a function in `rules/yogas.py` that takes a `Chart` and returns a list of `Finding`, then add it
@@ -52,9 +55,11 @@ From `server/`: `.venv\Scripts\python -m pytest`. The chart tests compare agains
 folder. `tests/celebrities.py` holds 24 published celebrity horoscopes from the class notes and BPHS; the tests check
 positions and exactly who has each yoga. `tests/test_grounding.py` works out positions again from the ephemeris and
 checks each sentence and source. For the browser test, run the app with a throwaway `JYOTISH_DATA_DIR` holding at least
-one person, then from `web/`: `node check.mjs http://127.0.0.1:8300 <screenshot folder>`.
+two people, then from `web/`: `node check.mjs http://127.0.0.1:8300 <screenshot folder>`. For accounts, guests and phone
+sizes, start the app with `JYOTISH_HOST=localhost` and `PORT=8391` as well and run
+`node check-online.mjs http://localhost:8391 <screenshot folder>`.
 
-The people-library tests also run on PostgreSQL when `JYOTISH_TEST_DATABASE_URL` names an empty local database. They erase
+The people-library and account tests also run on PostgreSQL when `JYOTISH_TEST_DATABASE_URL` names an empty local database. They erase
 its `jyotish` schema.
 
 ## Deploy on Render with Supabase
@@ -69,8 +74,13 @@ The app runs on Render's free plan and keeps people in a free Supabase database.
    direct address does not work on Render because it uses IPv6.
 4. In Render choose **New > Blueprint**, pick this repository, paste the address as `JYOTISH_DATABASE_URL`, and apply. Never
    put that address in a file here.
-5. Render makes up the app's password: open the service, then **Environment**, and reveal `JYOTISH_PASSWORD`. The browser
-   asks for it. Any user name works.
+5. Open the site, choose **Sign in**, then **Create an account**.
+
+- **Who can use it:** anyone with the address can read charts without saving and can make an account. Each account reaches
+  only its own people. Whoever runs the Supabase project can read everything stored there.
+- **Passwords:** there is no email. The recovery code shown at sign-up is the only way back into an account. It works once
+  and is then replaced. Passwords and codes are stored only as hashes.
+- **Limits:** 300 people per account, and a cap on wrong passwords, new accounts and calculations from one address.
 
 - **Database:** people live in a `jyotish` schema, which Supabase's web API does not publish, with row security on.
 - **Checking a deployment:** after a push, the `jyotish` schema appears in Supabase under **Table Editor**, and the migration
@@ -79,13 +89,12 @@ The app runs on Render's free plan and keeps people in a free Supabase database.
   that has been pushed. Push table changes before code that needs them, because Supabase and Render deploy separately.
 - **Pauses:** Render sleeps after 15 idle minutes and wakes on the next visit. Supabase may pause a free project after about a
   week of little use. The people are kept, but you must restore the project in the Supabase dashboard within 90 days.
-- **Copying the reports' people online:** from `server/`, set `JYOTISH_DATABASE_URL` in that window and run the importer above.
+- **Copying the reports' people online:** make an account, then from `server/` set `JYOTISH_DATABASE_URL` in that window and
+  run the importer above with your username after the folder.
 - **Encryption:** the link to the database is always encrypted. To also verify the server, download Supabase's certificate
   and add `?sslmode=verify-full&sslrootcert=<file>` to the address.
-- **Other hosts:** set `JYOTISH_HOST` to the host name and `JYOTISH_PASSWORD` to 16 or more characters. The app will not
-  start online without a password. A custom domain on Render also goes in `JYOTISH_HOST`.
-- **One library:** everyone with the password sees the same people. For separate accounts, `current_owner()` in
-  `api/app.py` is where sign-in goes.
+- **Other hosts:** set `JYOTISH_HOST` to the host name, which also turns accounts on. The site must use HTTPS. A custom
+  domain on Render also goes in `JYOTISH_HOST`.
 - **Licence:** Swiss Ephemeris is AGPL or paid. Running the app online for others means offering its source under the AGPL
   or buying a licence from Astrodienst.
 - Birth details are personal data. Ask people before you store theirs online.

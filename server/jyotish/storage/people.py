@@ -10,7 +10,7 @@ from typing import Protocol
 
 from ..calc.chart import Birth
 
-LOCAL_OWNER = "local"  # the only owner until accounts exist
+LOCAL_OWNER = "local"  # the only owner on a home computer; online each account owns its people
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ class PeopleRepository(Protocol):
     def add(self, owner: str, person: Person) -> Person: ...
     def update(self, owner: str, person_id: str, person: Person) -> Person | None: ...
     def delete(self, owner: str, person_id: str) -> bool: ...
+    def execute(self, sql: str, args: tuple = ()) -> list[tuple]: ...
 
 
 FIELDS = ["id", "name", "gender", "birth_local", "place", "lat", "lon", "timezone", "tz_offset", "notes",
@@ -58,6 +59,11 @@ _MIGRATIONS = [
          timezone TEXT NOT NULL, tz_offset REAL NOT NULL, notes TEXT NOT NULL,
          created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
        CREATE INDEX people_owner ON people (owner, name);""",
+    # Unused on a home computer. Kept in step with supabase/migrations so both databases behave alike.
+    """CREATE TABLE accounts (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+         recovery_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+       CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, expires_at TEXT NOT NULL);
+       CREATE INDEX sessions_account ON sessions (account_id);""",
 ]
 
 
@@ -84,6 +90,11 @@ class SqlitePeople:
         db = sqlite3.connect(self.path)
         db.row_factory = sqlite3.Row
         return db
+
+    def execute(self, sql: str, args: tuple = ()) -> list[tuple]:
+        """Runs a statement written for PostgreSQL."""
+        with closing(self._connect()) as db, db:
+            return [tuple(row) for row in db.execute(sql.replace("jyotish.", "").replace("%s", "?"), args).fetchall()]
 
     def _query(self, sql: str, args: tuple) -> list[Person]:
         with closing(self._connect()) as db:

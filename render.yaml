@@ -7,8 +7,6 @@ services:
     plan: free # its own disk is wiped at every restart, so people are kept in Supabase
     healthCheckPath: /healthz
     envVars:
-      - key: JYOTISH_PASSWORD
-        generateValue: true
       - key: JYOTISH_TIMEZONE # decides which day "today" is
         value: Asia/Kolkata
       - key: JYOTISH_DATABASE_URL # Supabase > Connect > Session pooler, with your database password in it

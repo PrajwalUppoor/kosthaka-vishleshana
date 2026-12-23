@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { dropUnsaved, isUnsaved, keepUnsaved, unsavedDetails, unsavedIds, type Details } from './unsaved'
 
 export type Tone = 'supportive' | 'mixed' | 'challenging' | 'neutral'
 export interface Person {
   id: string; name: string; gender: string; birth_local: string; place: string; lat: number; lon: number
   timezone: string; tz_offset: number; notes: string
 }
+export interface AccountState { accounts: boolean; username: string | null }
 export interface PersonRow { person: Person; lagna: string; moon: string; nakshatra: string }
 export interface Place { name: string; town: string; area: string; also: string; lat: number; lon: number; timezone: string }
 export interface Meta {
@@ -83,7 +85,7 @@ export class ApiError extends Error {
 
 interface Options { method?: string; body?: unknown; signal?: AbortSignal }
 
-export async function api<T>(path: string, { method, body, signal }: Options = {}): Promise<T> {
+async function send<T>(path: string, { method, body, signal }: Options = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -104,6 +106,40 @@ export async function api<T>(path: string, { method, body, signal }: Options = {
     throw new ApiError(message, response.status, data?.fields)
   }
   return data as T
+}
+
+/** Sends a request. Unsaved charts use the same paths as saved people and are answered from this tab's details. */
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const { method = 'GET', body, signal } = options
+  if (path === '/unsaved') {
+    if (method === 'POST') {
+      await send('/analyse/person', { method: 'POST', body })
+      return { id: keepUnsaved(body as Details) } as T
+    }
+    return await Promise.all(unsavedIds().map(async id => {
+      const row = await send<PersonRow>('/analyse/row', { method: 'POST', body: unsavedDetails(id), signal })
+      return { ...row, person: { ...row.person, id } }
+    })) as T
+  }
+  const [route, query = ''] = path.split('?')
+  const [, area, id, view = 'person'] = route.split('/')
+  if (area === 'people' && isUnsaved(id)) {
+    if (method === 'DELETE') return dropUnsaved(id) as T
+    const details = method === 'PUT' ? body : unsavedDetails(id)
+    if (!details) throw new ApiError('This chart was not saved, and its details are no longer in this browser tab.', 404)
+    const data = await send<Person & { person?: Person }>(`/analyse/${view}?${query}`, { method: 'POST', body: details, signal })
+    if (method === 'PUT') keepUnsaved(details as Details, id)
+    return (view === 'person' ? { ...data, id } : data.person ? { ...data, person: { ...data.person, id } } : data) as T
+  }
+  if (area === 'match') {
+    const pair = new URLSearchParams(query), sides = [pair.get('bride') ?? '', pair.get('groom') ?? '']
+    if (sides.some(isUnsaved)) {
+      const [bride, groom] = sides.map(side => isUnsaved(side) ? unsavedDetails(side) : side)
+      if (!bride || !groom) throw new ApiError('One of these charts was not saved and is no longer in this browser tab.', 404)
+      return send('/analyse/match', { method: 'POST', body: { bride, groom }, signal })
+    }
+  }
+  return send(path, options)
 }
 
 export function useApi<T>(path: string | null) {

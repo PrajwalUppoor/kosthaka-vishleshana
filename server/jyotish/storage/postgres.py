@@ -58,6 +58,12 @@ class PostgresPeople:
         except psycopg.OperationalError as error:
             raise LibraryUnavailable from error
 
+    def execute(self, sql: str, args: tuple = ()) -> list[tuple]:
+        def work(db):
+            cursor = db.execute(sql, args)
+            return cursor.fetchall() if cursor.description else []
+        return self._run(work)
+
     def _query(self, sql: str, args) -> list[Person]:
         return self._run(lambda db: db.cursor(row_factory=class_row(Person)).execute(sql, args).fetchall())
 

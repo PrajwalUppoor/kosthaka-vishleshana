@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, day, offset, useApi, type ApiError, type ChartView, type Reading } from './api'
 import { DateField, today } from './DateField'
@@ -6,7 +6,8 @@ import { Overview } from './Overview'
 import { ReadingView } from './ReadingView'
 import { Timing } from './Timing'
 import { Transits } from './Transits'
-import { Loading, Problem, useMeta, useTitle } from './ui'
+import { Loading, Problem, useAccount, useMeta, useTitle } from './ui'
+import { dropUnsaved, isUnsaved, unsavedDetails } from './unsaved'
 import { Workings } from './Workings'
 
 const TABS = [['', 'Overview'], ['reading', 'Full reading'], ['timing', 'Timing'], ['transits', 'Transits'], ['workings', 'Workings']]
@@ -19,6 +20,12 @@ export function PersonPage() {
   const view = useApi<ChartView>(`/people/${id}/chart`)
   const reading = useApi<Reading>(`/people/${id}/reading${on ? `?as_of=${encodeURIComponent(on)}` : ''}`)
   useTitle(view.data?.person.name ?? 'Chart')
+  const tabs = useRef<HTMLElement>(null), loaded = Boolean(view.data)
+  // On a phone the tabs scroll sideways, so bring the open one into view
+  useEffect(() => {
+    const bar = tabs.current, open = bar?.querySelector<HTMLElement>('.active')
+    if (bar && open) bar.scrollLeft = open.offsetLeft - bar.offsetLeft - (bar.clientWidth - open.offsetWidth) / 2
+  }, [tab, loaded])
   if (view.error) return <main className="page">
     <Problem error={view.error} retry={view.reload} /><p><Link to="/">Go to people</Link></p>
   </main>
@@ -39,12 +46,13 @@ export function PersonPage() {
       </div>
       <div className="actions">
         <Link className="button" to={`${base}/edit`}>Edit birth details</Link>
-        <DeletePerson id={person.id} name={person.name} />
+        {!isUnsaved(person.id) && <DeletePerson id={person.id} name={person.name} />}
       </div>
     </header>
+    {isUnsaved(person.id) && <NotSaved id={person.id} />}
     {sensitivity.level !== 'stable' && <SensitivityNotice {...sensitivity} />}
     <div className="tab-row">
-      <nav className="tabs" aria-label="Chart views">
+      <nav className="tabs" aria-label="Chart views" ref={tabs}>
         {TABS.map(([path, label]) => <NavLink key={path} end to={`${base}${path && `/${path}`}${query}`}>{label}</NavLink>)}
       </nav>
       {tab !== 'workings' && <div className="as-of">
@@ -80,8 +88,28 @@ function SensitivityNotice({ level, changes }: ChartView['sensitivity']) {
   </aside>
 }
 
+function NotSaved({ id }: { id: string }) {
+  const { accounts, username } = useAccount()
+  const navigate = useNavigate()
+  const [error, setError] = useState('')
+  const save = () => api<{ id: string }>('/people', { method: 'POST', body: unsavedDetails(id) }).then(saved => {
+    dropUnsaved(id)
+    navigate(`/people/${saved.id}`, { replace: true })
+  }, (e: ApiError) => setError(e.message))
+  return <aside className="not-saved" aria-label="Not saved">
+    <p><strong>Not saved.</strong> This chart is only in this browser tab and goes when you close it.</p>
+    <div className="actions">
+      {accounts && !username ? <Link className="button" to={`/sign-in?next=/people/${id}`}>Sign in to save</Link>
+        : <button className="button" onClick={save}>Save this person</button>}
+      <button className="button quiet" onClick={() => { dropUnsaved(id); navigate('/', { replace: true }) }}>Discard</button>
+    </div>
+    {error && <p className="field-error" role="alert">{error}</p>}
+  </aside>
+}
+
 function DeletePerson({ id, name }: { id: string; name: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const { accounts } = useAccount()
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const remove = () => api(`/people/${id}`, { method: 'DELETE' })
@@ -90,7 +118,7 @@ function DeletePerson({ id, name }: { id: string; name: string }) {
     <button className="button quiet" onClick={() => dialog.current?.showModal()}>Delete</button>
     <dialog ref={dialog} aria-labelledby="delete-title">
       <h2 id="delete-title">Delete {name}?</h2>
-      <p>The birth details and notes will be removed from this computer. This cannot be undone.</p>
+      <p>The birth details and notes will be removed from {accounts ? 'your account' : 'this computer'}. This cannot be undone.</p>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="actions">
         <button className="button danger" onClick={remove}>Delete</button>

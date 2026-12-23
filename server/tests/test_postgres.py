@@ -63,6 +63,7 @@ def test_migrations_keep_people_saved_by_the_early_version(postgres_url):
     saved = library.add("local", A)
     with psycopg.connect(postgres_url) as db:  # what the early version left behind
         db.execute("CREATE TABLE jyotish.version (number INTEGER NOT NULL)")
+        db.execute("DROP TABLE jyotish.sessions, jyotish.accounts")
     migrate(postgres_url)
     assert library.list("local") == [saved]
     with psycopg.connect(postgres_url) as db:
@@ -103,10 +104,12 @@ def test_supabase_web_roles_cannot_read_people(postgres_url):
     with psycopg.connect(postgres_url, autocommit=True) as db:
         for role in ("anon", "authenticated"):
             assert db.execute("SELECT has_schema_privilege(%s, 'jyotish', 'USAGE')", (role,)).fetchone()[0] is False
-            assert db.execute("SELECT has_table_privilege(%s, 'jyotish.people', 'SELECT')", (role,)).fetchone()[0] is False
+            assert db.execute("SELECT has_table_privilege(%s, 'jyotish.people', 'SELECT') OR "
+                              "has_table_privilege(%s, 'jyotish.accounts', 'SELECT') OR has_table_privilege(%s, 'jyotish.sessions', 'SELECT')",
+                              (role, role, role)).fetchone()[0] is False
         rows = db.execute("SELECT relname, relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace "
                           "WHERE nspname = 'jyotish' AND relkind = 'r'").fetchall()
-        assert sorted(rows) == [("people", True)]
+        assert sorted(rows) == [("accounts", True), ("people", True), ("sessions", True)]
         assert db.execute("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'").fetchone()[0] == 0
 
 
@@ -152,7 +155,6 @@ def test_a_wrong_address_stops_the_start_without_showing_it(monkeypatch, url):
 
 def test_online_it_will_not_start_without_somewhere_to_keep_people(monkeypatch, tmp_path):
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "chart.example")
-    monkeypatch.setenv("JYOTISH_PASSWORD", "correct horse battery")
     with pytest.raises(SystemExit, match="JYOTISH_DATABASE_URL"):
         launcher.main()
     monkeypatch.setenv("JYOTISH_DATA_DIR", str(tmp_path))

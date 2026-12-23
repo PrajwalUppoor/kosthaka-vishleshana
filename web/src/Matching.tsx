@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { monthSpan, useApi, type MatchView, type PersonRow } from './api'
-import { Explained, Loading, Problem, useMeta, useTitle } from './ui'
+import { Explained, Loading, Problem, useAccount, useMeta, useTitle } from './ui'
+import { isUnsaved } from './unsaved'
 
 type Side = 'bride' | 'groom'
 
@@ -9,13 +10,17 @@ export function Matching() {
   const [params, setParams] = useSearchParams()
   const bride = params.get('bride') ?? '', groom = params.get('groom') ?? ''
   const ready = Boolean(bride && groom && bride !== groom)
-  const people = useApi<PersonRow[]>('/people')
+  const { accounts, username } = useAccount(), guest = accounts && !username
+  const people = useApi<PersonRow[]>(guest ? null : '/people'), unsaved = useApi<PersonRow[]>('/unsaved')
   const result = useApi<MatchView>(ready ? `/match?${new URLSearchParams({ bride, groom })}` : null)
   if (people.error) return <main className="page"><Problem error={people.error} retry={people.reload} /></main>
-  if (!people.data) return <main className="page"><Loading /></main>
-  if (people.data.length < 2) return <main className="page"><h1>Matching</h1><div className="empty">
-    <h2>Two people are needed</h2><p>Add both birth charts, then compare them here.</p>
-    <Link className="button primary" to="/people/new">Add a person</Link>
+  if (unsaved.error) return <main className="page"><Problem error={unsaved.error} retry={unsaved.reload} /></main>
+  if (!unsaved.data || (!guest && !people.data)) return <main className="page"><Loading /></main>
+  const everyone = [...people.data ?? [], ...unsaved.data]
+  if (everyone.length < 2) return <main className="page"><h1>Matching</h1><div className="empty">
+    <h2>Two people are needed</h2><p>{guest
+      ? 'Open both birth charts, then compare them here. They do not need to be saved.' : 'Add both birth charts, then compare them here.'}</p>
+    <Link className="button primary" to="/people/new">{guest ? 'Read a chart' : 'Add a person'}</Link>
   </div></main>
 
   const pick = (side: Side, label: string, value: string) => <label className="field"><span>{label}</span>
@@ -25,7 +30,7 @@ export function Matching() {
       setParams(next, { replace: true })
     }}>
       <option value="">Choose a person</option>
-      {people.data!.map(({ person }) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      {everyone.map(({ person }) => <option key={person.id} value={person.id}>{person.name}{isUnsaved(person.id) && ' (not saved)'}</option>)}
     </select></label>
   return <main className="page">
     <h1>Matching</h1>
@@ -48,7 +53,7 @@ function Result({ match }: { match: MatchView['match'] }) {
       <ul>{match.cautions.map(c => <li key={c}><Explained text={c} /></li>)}</ul>
     </>}
     <h2>The eight tests</h2>
-    <div className="scroll" tabIndex={0} role="region" aria-label="The eight tests"><table>
+    <div className="scroll" tabIndex={0} role="region" aria-label="The eight tests"><table className="stack">
       <thead><tr><th scope="col">Test</th><th scope="col">Points</th><th scope="col">About</th><th scope="col">Found</th></tr></thead>
       <tbody>{match.kootas.map(k => <tr key={k.name}><th scope="row">{k.name}</th>
         <td>{k.score} of {k.maximum}</td><td>{k.meaning}</td><td>{k.note}</td></tr>)}</tbody>
