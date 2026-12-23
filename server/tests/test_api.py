@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import pytest
@@ -10,7 +11,8 @@ from jyotish.calc.chart import compute_chart
 from jyotish.constants import SIGNS
 from jyotish.importer import import_reports
 from jyotish.storage.people import default_path
-from jyotish.storage.places import _places
+from jyotish.storage import places as town_list
+from jyotish.storage.places import places
 
 SAMPLE = {"name": "Test Person", "gender": "Other", "birth_date": "2000-01-01", "birth_time": "12:00",
           "place": "Mumbai, India", "lat": 19.076, "lon": 72.8777, "timezone": "Asia/Kolkata"}
@@ -131,6 +133,9 @@ def test_match(client):
     ("bangal", "Bengaluru, Karnataka, India"), ("Mysore", "Mysuru, Karnataka, India"),
     ("hassan", "Hassan, Karnataka, India"), ("  HYDERABAD, tel", "Hyderabad, Telangana, India"),
     ("zurich", "Zürich, Zurich, Switzerland"), ("new y", "New York City, New York, USA"), ("singapore", "Singapore"),
+    ("banglore", "Bengaluru, Karnataka, India"), ("Bangalor", "Bengaluru, Karnataka, India"),
+    ("hydrabad, telangana", "Hyderabad, Telangana, India"), ("Chenai", "Chennai, Tamil Nadu, India"),
+    ("Bengalooru", "Bengaluru, Karnataka, India"), ("kolkatta", "Kolkata, West Bengal, India"),
 ])
 def test_place_search_finds_towns_by_old_new_and_partial_names(client, typed, first):
     assert client.get("/api/v1/places", params={"q": typed}).json()[0]["name"] == first
@@ -144,12 +149,22 @@ def test_place_search_edges(client):
     assert len(towns) == 8 and len({t["name"] for t in towns}) == 8
 
 
+def test_searches_arriving_together_share_one_copy_of_the_list(monkeypatch):
+    """Render's free machine has 512 MB. A copy for each keystroke once took 785 MB and stopped the app."""
+    reads, real = [], town_list.gzip.decompress
+    monkeypatch.setattr(town_list.gzip, "decompress", lambda data: reads.append(1) or real(data))
+    town_list._read.cache_clear()
+    with ThreadPoolExecutor(9) as pool:
+        found = list(pool.map(town_list.search, ["ba", "ban", "bang", "banga", "bangal", "bangalo", "bangalor", "bangalore", "bengaluru"]))
+    assert len(reads) == 1 and all(found)
+
+
 def test_every_listed_place_can_be_saved():
     names = set()
-    for place, *_ in _places():
+    for place, *_ in places():
         PersonIn(**{**SAMPLE, "place": place["name"], **{k: place[k] for k in ("lat", "lon", "timezone")}})
         names.add(place["name"])
-    assert len(names) == len(_places()) > 50_000
+    assert len(names) == len(places()) > 50_000
 
 
 def test_only_local_host_names_are_served(client):

@@ -26,7 +26,7 @@ export function PlaceField({ id, value, onType, onPick, onManual, ...aria }: Pro
     }
     const timer = setTimeout(() => {
       api<Place[]>(`/places?q=${encodeURIComponent(query)}`, { signal: control.signal }).then(p => show(p), e => show([], e.message))
-    }, 120)
+    }, 250)
     return () => { clearTimeout(timer); control.abort() }
   }, [query, open])
   useEffect(() => { if (ready) list.current?.parentElement?.scrollIntoView({ block: 'nearest' }) }, [ready, found])
