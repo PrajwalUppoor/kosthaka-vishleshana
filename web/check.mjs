@@ -23,7 +23,7 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
   await page.goto(url)
   await page.locator('.people li').first().waitFor()
   await look('library')
-  expect(await page.getByText(/sign in|source code/i).count() === 0, `${size}: no accounts at home`)
+  expect(await page.getByText(/sign in/i).count() === 0, `${size}: no accounts at home`)
 
   await page.getByRole('link', { name: 'Add a person' }).click()
   await page.getByRole('button', { name: 'Save and open chart' }).click()

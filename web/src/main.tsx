@@ -31,14 +31,7 @@ function Header() {
   </header>
 }
 
-/** The licence of the Swiss Ephemeris asks a public site to offer its source. */
-function Footer() {
-  return useAccount().accounts && <footer className="site-foot">
-    <a href="https://github.com/PrajwalUppoor/kosthaka-vishleshana">Source code</a>
-  </footer>
-}
-
-const Shell = () => <Provider><Header /><Outlet /><Footer /><ScrollRestoration /></Provider>
+const Shell = () => <Provider><Header /><Outlet /><ScrollRestoration /></Provider>
 const NotFound = () => <main className="page"><h1>Page not found</h1><p><Link to="/">Go to people</Link></p></main>
 const Broken = () => <main className="page">
   <h1>This page could not be shown</h1><p>Your saved people are safe. <a href="/">Go to people</a></p>

@@ -69,7 +69,6 @@ legend { font-weight: 600; padding: 0 .375rem; }
 .two { gap: 2.5rem; }
 .pickers { max-width: 42rem; }
 
-.site-foot { max-width: 72rem; margin: 0 auto; padding: 0 2rem 2rem; font-size: .875rem; }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; }
 .check input { width: 1.25rem; min-height: 0; height: 1.25rem; accent-color: var(--peacock); }
 .code { padding: 1rem; background: var(--sheet); font: 600 1.375rem/1.4 var(--sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
@@ -269,7 +268,6 @@ meter { width: 6rem; vertical-align: middle; }
   h1 { font-size: 1.75rem; }
   .page { padding: 1.25rem 1rem 3rem; }
   body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
-  .site-foot { padding: 0 1rem 1rem; }
   html { scroll-padding-top: 4rem; }
   .site { padding: calc(.75rem + env(safe-area-inset-top)) 1rem .75rem; }
   /* The main links sit at the bottom, within reach of a thumb */
@@ -319,7 +317,7 @@ meter { width: 6rem; vertical-align: middle; }
 
 @media print {
   body { background: #fff; font-size: 10pt; }
-  .site, .site-foot, .not-saved, .tab-row, .toc, .person-head .actions, .reading-intro .button, .explainer-region, .statement summary { display: none; }
+  .site, .not-saved, .tab-row, .toc, .person-head .actions, .reading-intro .button, .explainer-region, .statement summary { display: none; }
   .page, .reading-layout, .reading { display: block; padding: 0; max-width: none; }
   .chapter { padding: 0; margin: 0 0 2rem; }
   .chapter > h2, .statement-head { break-after: avoid; }
