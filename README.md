@@ -61,16 +61,20 @@ its `jyotish` schema.
 
 The app runs on Render's free plan and keeps people in a free Supabase database.
 
-1. In [Supabase](https://supabase.com/dashboard) create a project. Choose the Singapore region and a database password of
-   letters and numbers only. Other symbols need special encoding in step 2.
-2. Click **Connect**, choose **Session pooler**, copy the address, and put your password in place of `[YOUR-PASSWORD]`. The
+1. In [Supabase](https://supabase.com/dashboard) create a project. Choose the Singapore region and a strong database
+   password.
+2. In Supabase, **Project Settings > Integrations > GitHub**: connect this repository, set the working directory to `.` and the
+   production branch to `main`, and turn on **Deploy to production**. Supabase then runs `supabase/migrations` on each push.
+3. Click **Connect**, choose **Session pooler**, copy the address, and put your password in place of `[YOUR-PASSWORD]`, exactly as it is. The
    direct address does not work on Render because it uses IPv6.
-3. In Render choose **New > Blueprint**, pick this repository, paste the address as `JYOTISH_DATABASE_URL`, and apply. Never
+4. In Render choose **New > Blueprint**, pick this repository, paste the address as `JYOTISH_DATABASE_URL`, and apply. Never
    put that address in a file here.
-4. Render makes up the app's password: open the service, then **Environment**, and reveal `JYOTISH_PASSWORD`. The browser
+5. Render makes up the app's password: open the service, then **Environment**, and reveal `JYOTISH_PASSWORD`. The browser
    asks for it. Any user name works.
 
-- **Database:** the app creates its own `jyotish` schema, which Supabase's web API does not publish, with row security on.
+- **Database:** people live in a `jyotish` schema, which Supabase's web API does not publish, with row security on.
+- **Changing the tables:** run `npx supabase migration new <name>`, write the SQL in the new file, and push. Never edit a file
+  that has been pushed. Push table changes before code that needs them, because Supabase and Render deploy separately.
 - **Pauses:** Render sleeps after 15 idle minutes and wakes on the next visit. Supabase may pause a free project after about a
   week of little use. The people are kept, but you must restore the project in the Supabase dashboard within 90 days.
 - **Copying the reports' people online:** from `server/`, set `JYOTISH_DATABASE_URL` in that window and run the importer above.

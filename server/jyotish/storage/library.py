@@ -13,8 +13,7 @@ def open_library() -> PeopleRepository:
         return PostgresPeople(url)
     except Exception:  # the message must not repeat the address, which holds the password
         raise SystemExit("JYOTISH_DATABASE_URL is not a valid PostgreSQL address. Copy it again from Supabase: "
-                         "Connect, then Session pooler, and put your database password in it. If the password has "
-                         "symbols such as @ or #, reset it to letters and numbers.") from None
+                         "Connect, then Session pooler, and put your database password in it.") from None
 
 
 def check_library_is_kept() -> None:

@@ -37,6 +37,10 @@ class LibraryUnavailable(Exception):
     """The people library cannot be reached just now."""
 
 
+class LibraryNotSetUp(Exception):
+    """The database answers but has no people table yet."""
+
+
 class PeopleRepository(Protocol):
     def list(self, owner: str) -> list[Person]: ...
     def get(self, owner: str, person_id: str) -> Person | None: ...

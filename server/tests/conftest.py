@@ -39,9 +39,17 @@ def chart(report):
     return compute_chart(birth_of(report))
 
 
+def migrate(url):
+    """Each file in one transaction, in name order, as Supabase runs them."""
+    import psycopg
+    for path in sorted((Path(__file__).parents[2] / "supabase" / "migrations").glob("*.sql")):
+        with psycopg.connect(url) as db:
+            db.execute(path.read_text(encoding="utf-8"))
+
+
 @pytest.fixture
 def postgres_url():
-    """An empty throwaway PostgreSQL database: its jyotish schema is dropped before each test."""
+    """A throwaway PostgreSQL database holding exactly what supabase/migrations creates."""
     url = os.environ.get("JYOTISH_TEST_DATABASE_URL")
     if not url:
         pytest.skip("JYOTISH_TEST_DATABASE_URL is not set")
@@ -50,6 +58,7 @@ def postgres_url():
         pytest.exit("JYOTISH_TEST_DATABASE_URL must be on this computer: these tests erase it")
     with psycopg.connect(url, autocommit=True) as db:
         db.execute("DROP SCHEMA IF EXISTS jyotish CASCADE")
+    migrate(url)
     return url
 
 
