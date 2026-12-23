@@ -6,7 +6,8 @@ import sys
 from pathlib import Path
 
 from .report_parser import find_reports, parse_report
-from .storage.people import LOCAL_OWNER, PeopleRepository, Person, SqlitePeople, default_path
+from .storage.library import open_library
+from .storage.people import LOCAL_OWNER, PeopleRepository, Person
 
 
 def import_reports(folder: Path, repo: PeopleRepository, owner: str = LOCAL_OWNER) -> list[Person]:
@@ -26,5 +27,5 @@ def import_reports(folder: Path, repo: PeopleRepository, owner: str = LOCAL_OWNE
 
 
 if __name__ == "__main__":
-    people = import_reports(Path(sys.argv[1]), SqlitePeople(default_path()))
-    print(f"Imported {len(people)} people into {default_path()}")
+    people = import_reports(Path(sys.argv[1]), open_library())
+    print(f"Imported {len(people)} people")

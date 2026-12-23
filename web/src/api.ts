@@ -93,7 +93,9 @@ export async function api<T>(path: string, { method, body, signal }: Options = {
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError('Jyotish is not running. Start it again with start.ps1, then retry.', 0)
+    const atHome = ['127.0.0.1', 'localhost'].includes(location.hostname)
+    throw new ApiError(atHome ? 'Jyotish is not running. Start it again with start.ps1, then retry.'
+      : 'Jyotish cannot be reached. Check your connection, then retry.', 0)
   }
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => null)

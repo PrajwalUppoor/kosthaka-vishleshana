@@ -24,6 +24,13 @@ class PersonIn(BaseModel):
     tz_offset: float | None = Field(default=None, ge=-14, le=14)  # required only when timezone is "fixed"
     notes: str = Field(default="", max_length=2000)
 
+    @field_validator("name", "place", "notes")
+    @classmethod
+    def _storable(cls, value: str) -> str:
+        if "\0" in value or any("\ud800" <= c <= "\udfff" for c in value):
+            raise ValueError("Remove the unreadable character")
+        return value
+
     @field_validator("birth_date")
     @classmethod
     def _supported_year(cls, value: date) -> date:

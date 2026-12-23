@@ -23,7 +23,8 @@ from ..reading.day_reading import read_day
 from ..reading.varga_reading import read_vargas
 from ..reading.vocabulary import GLOSSARY, HOUSES
 from ..rules.matching import compare
-from ..storage.people import LOCAL_OWNER, PeopleRepository, Person, SqlitePeople, default_path
+from ..storage.library import open_library
+from ..storage.people import LOCAL_OWNER, LibraryUnavailable, PeopleRepository, Person
 from ..storage.places import search
 from .access import Access, refusal
 from .schemas import ZONES, PersonIn
@@ -147,12 +148,18 @@ def _invalid(_: Request, error: RequestValidationError) -> JSONResponse:
     return JSONResponse({"detail": "Please check the highlighted fields", "fields": fields}, 422)
 
 
+def _no_library(*_) -> JSONResponse:
+    return JSONResponse({"detail": "The people library cannot be reached. Wait a minute and try again. If it still fails, "
+                                   "open the project in Supabase: free projects pause when unused and need restoring there."}, 503)
+
+
 def create_app(repo: PeopleRepository | None = None, web: Path = WEB, access: Access = Access()) -> FastAPI:
     app = FastAPI(title="Jyotish", version=ENGINE_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.people = repo or SqlitePeople(default_path())
+    app.state.people = repo or open_library()
     # A private app: refuse other host names so a web page cannot reach it through DNS tricks.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(access.hosts))
     app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(LibraryUnavailable, _no_library)
     app.include_router(router)
 
     @app.middleware("http")

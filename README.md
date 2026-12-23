@@ -54,14 +54,28 @@ positions and exactly who has each yoga. `tests/test_grounding.py` works out pos
 checks each sentence and source. For the browser test, run the app with a throwaway `JYOTISH_DATA_DIR` holding at least
 one person, then from `web/`: `node check.mjs http://127.0.0.1:8300 <screenshot folder>`.
 
-## Deploy on Render
+The people-library tests also run on PostgreSQL when `JYOTISH_TEST_DATABASE_URL` names an empty local database. They erase
+its `jyotish` schema.
 
-`render.yaml` and `Dockerfile` describe the service. In Render choose **New > Blueprint**, pick this repository and apply.
-Render makes up a password: open the service, then **Environment**, and reveal `JYOTISH_PASSWORD`. The browser asks for it.
-Any user name works.
+## Deploy on Render with Supabase
 
-- **Saved people:** the free plan erases them whenever the service sleeps (after 15 idle minutes), restarts or redeploys.
-  Keeping them needs a paid plan with a disk. `render.yaml` shows the lines to change.
+The app runs on Render's free plan and keeps people in a free Supabase database.
+
+1. In [Supabase](https://supabase.com/dashboard) create a project. Choose the Singapore region and a database password of
+   letters and numbers only. Other symbols need special encoding in step 2.
+2. Click **Connect**, choose **Session pooler**, copy the address, and put your password in place of `[YOUR-PASSWORD]`. The
+   direct address does not work on Render because it uses IPv6.
+3. In Render choose **New > Blueprint**, pick this repository, paste the address as `JYOTISH_DATABASE_URL`, and apply. Never
+   put that address in a file here.
+4. Render makes up the app's password: open the service, then **Environment**, and reveal `JYOTISH_PASSWORD`. The browser
+   asks for it. Any user name works.
+
+- **Database:** the app creates its own `jyotish` schema, which Supabase's web API does not publish, with row security on.
+- **Pauses:** Render sleeps after 15 idle minutes and wakes on the next visit. Supabase may pause a free project after about a
+  week of little use. The people are kept, but you must restore the project in the Supabase dashboard within 90 days.
+- **Copying the reports' people online:** from `server/`, set `JYOTISH_DATABASE_URL` in that window and run the importer above.
+- **Encryption:** the link to the database is always encrypted. To also verify the server, download Supabase's certificate
+  and add `?sslmode=verify-full&sslrootcert=<file>` to the address.
 - **Other hosts:** set `JYOTISH_HOST` to the host name and `JYOTISH_PASSWORD` to 16 or more characters. The app will not
   start online without a password. A custom domain on Render also goes in `JYOTISH_HOST`.
 - **One library:** everyone with the password sees the same people. For separate accounts, `current_owner()` in

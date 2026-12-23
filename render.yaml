@@ -3,19 +3,13 @@ services:
   - type: web
     name: kosthaka-vishleshana
     runtime: docker
-    region: singapore
-    # Free costs nothing, but saved people are erased whenever the service sleeps, restarts or redeploys.
-    # To keep them: change free to starter (paid) and remove the # from the disk lines and JYOTISH_DATA_DIR.
-    plan: free
+    region: singapore # pick a Supabase region close to this one
+    plan: free # its own disk is wiped at every restart, so people are kept in Supabase
     healthCheckPath: /healthz
     envVars:
       - key: JYOTISH_PASSWORD
         generateValue: true
       - key: JYOTISH_TIMEZONE # decides which day "today" is
         value: Asia/Kolkata
-    # - key: JYOTISH_DATA_DIR
-    #   value: /data
-    # disk:
-    #   name: library
-    #   mountPath: /data
-    #   sizeGB: 1
+      - key: JYOTISH_DATABASE_URL # Supabase > Connect > Session pooler, with your database password in it
+        sync: false # Render asks for it, so it never appears in this file

@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -7,6 +8,8 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 
 from jyotish.calc.chart import Birth, compute_chart  # noqa: E402
 from jyotish.report_parser import find_reports, parse_report  # noqa: E402
+from jyotish.storage.people import SqlitePeople  # noqa: E402
+from jyotish.storage.postgres import PostgresPeople  # noqa: E402
 
 PROJECT = Path(__file__).parents[3]
 REPORTS = [parse_report(p) for p in find_reports(PROJECT)]
@@ -34,3 +37,28 @@ def report(request):
 @pytest.fixture
 def chart(report):
     return compute_chart(birth_of(report))
+
+
+@pytest.fixture
+def postgres_url():
+    """An empty throwaway PostgreSQL database: its jyotish schema is dropped before each test."""
+    url = os.environ.get("JYOTISH_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("JYOTISH_TEST_DATABASE_URL is not set")
+    import psycopg
+    if psycopg.conninfo.conninfo_to_dict(url)["host"] not in ("127.0.0.1", "localhost"):
+        pytest.exit("JYOTISH_TEST_DATABASE_URL must be on this computer: these tests erase it")
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute("DROP SCHEMA IF EXISTS jyotish CASCADE")
+    return url
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def repo(request, tmp_path):
+    """Every library test runs on both databases, so they cannot drift apart."""
+    if request.param == "sqlite":
+        yield SqlitePeople(tmp_path / "library.db")
+        return
+    library = PostgresPeople(request.getfixturevalue("postgres_url"))
+    yield library
+    library.close()

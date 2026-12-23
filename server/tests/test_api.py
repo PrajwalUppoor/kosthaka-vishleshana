@@ -9,16 +9,11 @@ from jyotish.api.schemas import PersonIn
 from jyotish.calc.chart import compute_chart
 from jyotish.constants import SIGNS
 from jyotish.importer import import_reports
-from jyotish.storage.people import SqlitePeople, default_path
+from jyotish.storage.people import default_path
 from jyotish.storage.places import _places
 
 SAMPLE = {"name": "Test Person", "gender": "Other", "birth_date": "2000-01-01", "birth_time": "12:00",
           "place": "Mumbai, India", "lat": 19.076, "lon": 72.8777, "timezone": "Asia/Kolkata"}
-
-
-@pytest.fixture
-def repo(tmp_path):
-    return SqlitePeople(tmp_path / "library.db")
 
 
 @pytest.fixture
@@ -50,6 +45,7 @@ def test_create_read_update_delete(client):
     ({"name": "   "}, "name"), ({"timezone": "Mars/Base"}, "form"), ({"timezone": "fixed"}, "form"),
     ({"birth_date": (date.today() + timedelta(days=3)).isoformat()}, "form"), ({"birth_date": "1500-01-01"}, "birth_date"),
     ({"birth_time": "12:00+05:30"}, "birth_time"),
+    ({"name": "a\0b"}, "name"), ({"notes": "a\0b"}, "notes"),
 ])
 def test_bad_input_is_explained_and_not_saved(client, changes, field):
     response = add(client, **changes)

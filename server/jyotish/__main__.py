@@ -6,10 +6,13 @@ import uvicorn
 
 from .api.access import access_from_environment
 from .api.app import create_app
+from .storage.library import check_library_is_kept
 
 
 def main() -> None:
     access = access_from_environment()
+    if access.online:
+        check_library_is_kept()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8300))
     uvicorn.run(create_app(access=access), host="0.0.0.0" if access.online else "127.0.0.1", port=port)
 

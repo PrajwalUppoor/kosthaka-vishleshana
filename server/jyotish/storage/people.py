@@ -1,4 +1,4 @@
-"""People library. The API depends on PeopleRepository, so another database can replace SQLite later."""
+"""People library. The API depends on PeopleRepository, so SQLite and PostgreSQL are interchangeable."""
 import os
 import sqlite3
 import uuid
@@ -33,6 +33,10 @@ class Person:
         return Birth(datetime.fromisoformat(self.birth_local), self.tz_offset, self.lat, self.lon)
 
 
+class LibraryUnavailable(Exception):
+    """The people library cannot be reached just now."""
+
+
 class PeopleRepository(Protocol):
     def list(self, owner: str) -> list[Person]: ...
     def get(self, owner: str, person_id: str) -> Person | None: ...
@@ -41,7 +45,7 @@ class PeopleRepository(Protocol):
     def delete(self, owner: str, person_id: str) -> bool: ...
 
 
-_FIELDS = ["id", "name", "gender", "birth_local", "place", "lat", "lon", "timezone", "tz_offset", "notes",
+FIELDS = ["id", "name", "gender", "birth_local", "place", "lat", "lon", "timezone", "tz_offset", "notes",
            "created_at", "updated_at"]
 _MIGRATIONS = [
     """CREATE TABLE people (
@@ -59,7 +63,7 @@ def default_path() -> Path:
     return base / "library.db"
 
 
-def _now() -> str:
+def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
@@ -79,7 +83,7 @@ class SqlitePeople:
 
     def _query(self, sql: str, args: tuple) -> list[Person]:
         with closing(self._connect()) as db:
-            return [Person(**{f: row[f] for f in _FIELDS}) for row in db.execute(sql, args)]
+            return [Person(**{f: row[f] for f in FIELDS}) for row in db.execute(sql, args)]
 
     def _write(self, sql: str, args) -> int:
         with closing(self._connect()) as db, db:
@@ -92,16 +96,16 @@ class SqlitePeople:
         return next(iter(self._query("SELECT * FROM people WHERE owner = ? AND id = ?", (owner, person_id))), None)
 
     def add(self, owner: str, person: Person) -> Person:
-        now = _now()
-        person = replace(person, id=uuid.uuid4().hex, created_at=now, updated_at=now)
-        columns = ["owner", *_FIELDS]
+        at = now()
+        person = replace(person, id=uuid.uuid4().hex, created_at=at, updated_at=at)
+        columns = ["owner", *FIELDS]
         self._write(f"INSERT INTO people ({', '.join(columns)}) VALUES ({', '.join(':' + c for c in columns)})",
                     {"owner": owner, **asdict(person)})
         return person
 
     def update(self, owner: str, person_id: str, person: Person) -> Person | None:
-        fields = [f for f in _FIELDS if f not in ("id", "created_at")]
-        values = {**asdict(replace(person, updated_at=_now())), "id": person_id, "owner": owner}
+        fields = [f for f in FIELDS if f not in ("id", "created_at")]
+        values = {**asdict(replace(person, updated_at=now())), "id": person_id, "owner": owner}
         self._write(f"UPDATE people SET {', '.join(f'{f} = :{f}' for f in fields)} WHERE owner = :owner AND id = :id", values)
         return self.get(owner, person_id)
 

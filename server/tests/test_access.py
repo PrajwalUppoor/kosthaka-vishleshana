@@ -27,7 +27,8 @@ def visitor(app):
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
-    for name in ("JYOTISH_HOST", "RENDER_EXTERNAL_HOSTNAME", "JYOTISH_PASSWORD", "JYOTISH_TIMEZONE", "PORT"):
+    for name in ("JYOTISH_HOST", "RENDER_EXTERNAL_HOSTNAME", "JYOTISH_PASSWORD", "JYOTISH_TIMEZONE", "PORT", "JYOTISH_DATABASE_URL",
+                 "JYOTISH_DATA_DIR"):
         monkeypatch.delenv(name, raising=False)
 
 
