@@ -3,6 +3,7 @@
 Positions are worked out again from Swiss Ephemeris, without the app's own chart code, and compared with each sentence.
 """
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -16,6 +17,8 @@ from jyotish.calc.dasha import dasha_tree
 from jyotish.reading import vocabulary
 from jyotish.reading.builder import build_reading
 from jyotish.reading.day_reading import read_day
+from jyotish.reading.layers import read_layers
+from jyotish.reading.life import build_life
 from jyotish.reading.varga_reading import read_vargas
 
 ON = date(2026, 12, 23)
@@ -31,7 +34,7 @@ VERSES = {"3.11-13", "3.12-13", "3.27", "6.33-41", "6.42-53", "7.1-8", "7.6-8", 
           "37.5", "37.6", "37.7-10", "37.11-13", "38.1-4", "39.6-7", "39.21", "39.28", "39.33-34", "47.3-6", "72.3-6",
           "75.1-2", "80.47-49"}
 # The only statements allowed to rest on general tradition alone
-TRADITION = (r"Neecha Bhanga for |\w+ debilitated$|Kuja dosha \(2nd house|(Relationship|Career) window: ")
+TRADITION = (r"Neecha Bhanga for |\w+ debilitated$|Kuja dosha \(2nd house|(Relationship|Career) window: |Sade Sati$|Asked$|Jupiter and Saturn on the \d+\w\w$")
 
 
 @lru_cache(maxsize=None)
@@ -52,9 +55,16 @@ def everything(key):
     e = EXAMPLES[key]
     chart = compute_chart(e.birth)
     tree = dasha_tree(chart, e.birth)
-    return {"reading": [(c.id, s) for c in build_reading(chart, tree, ON, e.gender).chapters for s in c.statements],
+    reading = build_reading(chart, tree, ON, e.gender)
+    life = build_life(chart, tree, reading, e.birth.local.date())
+    entries = [x for e in (*life.past, *life.ahead) for x in (e, *e.moments)]
+    return {"reading": [(c.id, s) for c in reading.chapters for s in c.statements],
+            "life": [(x.kind, x.statement) for x in entries],
+            "questions": [("questions", replace(q, title="Asked")) for q in life.questions],
             "vargas": [(c.id, s) for c in read_vargas(chart) for s in c.statements],
-            "day": [("day", s) for s in read_day(chart, tree, ON, 5.5).chapter.statements]}
+            "day": [("day", s) for s in read_day(chart, tree, ON, 5.5).chapter.statements],
+            "layers": [(x.id, s) for b in read_layers(chart, tree, read_day(chart, tree, ON, 5.5)).bhavas
+                       for x in b.layers for s in (*x.statements, b.outcome.timing)]}
 
 
 @pytest.mark.parametrize("key", EXAMPLES)
@@ -64,7 +74,8 @@ def test_every_placement_in_the_reading_is_where_the_ephemeris_puts_it(key):
     def house(name):
         return (sky[name] - sky["Lagna"]) % 12 + 1
 
-    for _, s in everything(key)["reading"]:
+    parts = everything(key)
+    for _, s in (*parts["reading"], *parts["life"], *parts["questions"], *parts["layers"]):
         for line in (s.title, *s.evidence, *s.counter):
             for name, n, sign in re.findall(rf"\b({P}) (?:is )?in the (\d+)\w\w house,? (?:in )?({S})", line):
                 assert (house(name), SIGN[sky[name]]) == (int(n), sign), line

@@ -23,7 +23,7 @@ function Header() {
   return <header className="site">
     <Link className="brand" to="/">Jyotish</Link>
     <nav aria-label="Main">
-      <NavLink to="/" end><Icon name="people" />People</NavLink>
+      <NavLink to="/" end><Icon name="people" />{accounts && !username ? 'Home' : 'People'}</NavLink>
       <NavLink to="/matching"><Icon name="matching" />Matching</NavLink>
       {accounts && <NavLink className="mine" to={username ? '/account' : '/sign-in'}>
         <Icon name="account" />{username ? 'Account' : 'Sign in'}</NavLink>}

@@ -17,7 +17,7 @@ LOCAL_OWNER = "local"  # the only owner on a home computer; online each account 
 class Person:
     name: str
     gender: str
-    birth_local: str      # ISO local time, no offset
+    birth_local: str      # ISO local time, no offset; only the date when the time is not known
     place: str
     lat: float
     lon: float
@@ -29,8 +29,13 @@ class Person:
     updated_at: str = ""
 
     @property
+    def time_known(self) -> bool:
+        return "T" in self.birth_local
+
+    @property
     def birth(self) -> Birth:
-        return Birth(datetime.fromisoformat(self.birth_local), self.tz_offset, self.lat, self.lon)
+        """Noon stands in for an unknown time. Check time_known before reading anything that depends on the hour."""
+        return Birth(datetime.fromisoformat(self.birth_local if self.time_known else f"{self.birth_local}T12:00:00"), self.tz_offset, self.lat, self.lon)
 
 
 class LibraryUnavailable(Exception):

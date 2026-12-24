@@ -32,14 +32,14 @@ function Periods({ time }: { time: Timeline }) {
   return <section>
     <h2>Life periods</h2>
     <p>{time.active.length
-      ? <>Running on {day(time.as_of)}: <strong>{time.active[0]}</strong> <Explained text="Mahadasha" />, <strong>{time.active[1]}</strong> <Explained text="Antardasha" />, <strong>{time.active[2]}</strong> <Explained text="Pratyantardasha" />.</>
+      ? <>Running on {day(time.as_of)}: <strong>{time.active[0]}</strong> major period (<Explained text="Mahadasha" />), <strong>{time.active[1]}</strong> sub-period (<Explained text="Antardasha" />), <strong>{time.active[2]}</strong> part (<Explained text="Pratyantardasha" />).</>
       : `No period covers ${day(time.as_of)}.`} Choose a major period to see its parts.</p>
     <div className="life-bar" role="group" aria-label="Major periods">{periods.map((p, i) =>
       <button key={p.start} type="button" style={{ flexGrow: years(p) }} aria-pressed={i === open} className={i === now ? 'is-now' : undefined}
         aria-label={`${p.lord}, ${p.start.slice(0, 4)} to ${p.end.slice(0, 4)}${i === now ? ', running' : ''}`} onClick={() => setOpen(i)}>
         <strong>{p.lord}</strong><span>{p.start.slice(0, 4)}</span>
       </button>)}</div>
-    <h3>{chosen.lord} Mahadasha, {day(chosen.start)} to {day(chosen.end)}</h3>
+    <h3>{chosen.lord} major period, {day(chosen.start)} to {day(chosen.end)}</h3>
     <div className="sub-periods" key={open}>{chosen.sub.map(a => {
       const isNow = running(a, 1, open === now)
       return <details key={a.start} open={isNow || undefined}>

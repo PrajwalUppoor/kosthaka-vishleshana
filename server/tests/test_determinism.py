@@ -21,14 +21,18 @@ from jyotish.calc.sensitivity import sensitivity
 from jyotish.calc.vimsopaka import vimsopaka
 from jyotish.reading.builder import build_reading
 from jyotish.reading.day_reading import read_day
+from jyotish.reading.layers import read_layers
+from jyotish.reading.life import build_life
 from jyotish.reading.varga_reading import read_vargas
 from jyotish.rules.matching import compare
 charts = []
 for e in list(EXAMPLES.values())[:6]:
     chart = compute_chart(e.birth)
     charts.append(chart)
-    print(ascii((chart, build_reading(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), e.gender), read_vargas(chart),
-                 vimsopaka(chart), read_day(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), 5.5))))
+    reading = build_reading(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), e.gender)
+    day = read_day(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), 5.5)
+    print(ascii((chart, reading, read_layers(chart, dasha_tree(chart, e.birth), day), build_life(chart, dasha_tree(chart, e.birth), reading, e.birth.local.date()), read_vargas(chart),
+                 vimsopaka(chart), day)))
 print(ascii((sensitivity(e.birth), compare(charts[0], charts[1], date(2026, 1, 1)))))
 """
 

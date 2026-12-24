@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 from ..calc.chart import Chart, Planet
 from ..calc.dasha import DashaTree, Period, active_periods
-from ..calc.transits import career_targets, double_transits, relationship_targets
+from ..calc.transits import Window, career_targets, double_transits, relationship_targets
 from ..constants import (DASHA_LEVELS, DUSTHANA, KENDRA, NODES, SAV_HIGH, SAV_LOW, SIGN_LORDS, SIGNS, SIGNS_EN, TRIKONA,
                          YEARS_AHEAD, house_from, ordinal)
 from ..rules.finding import TRADITION, Finding, Source, Tone, bphs, icas
@@ -13,7 +13,7 @@ from .lord_texts import LORD_TEXTS, sloka
 from .vocabulary import FIELDS, HOUSES, LAGNA, MOON, NAKSHATRA, PLANETS, SIGN_NATURE, TOPICS
 
 GOOD_HOUSES = KENDRA + TRIKONA
-ARTICLED = ("Aspects on", "Condition of", "Protection of", "Upapada in", "Rising sign", "Strength of")  # titles that need "the" inside a sentence
+ARTICLED = ("Aspects on", "Condition of", "Conjunctions of", "Position of", "Protection of", "Upapada in", "Rising sign", "Strength of")  # titles that need "the" inside a sentence
 
 
 @dataclass(frozen=True)
@@ -112,7 +112,7 @@ def verdict(statements: list[Statement]) -> Verdict:
 
 # --- statements about houses and planets -----------------------------------------------------
 
-def _lord(chart: Chart, house: int) -> Statement:
+def lord_statement(chart: Chart, house: int) -> Statement:
     p = chart.lord_of(house)
     tone, text = LORD_TEXTS[(house, p.house)]
     plus, minus = _strengths(p), strains(p)
@@ -170,7 +170,7 @@ def _company(chart: Chart, house: int) -> list[Statement]:
 
 
 def _house_statements(chart: Chart, house: int) -> list[Statement]:
-    return [_lord(chart, house), *_company(chart, house), _points(chart, house)]
+    return [lord_statement(chart, house), *_company(chart, house), _points(chart, house)]
 
 
 def _planet_line(p: Planet, title: str, text: str, source: Source) -> Statement:
@@ -203,7 +203,7 @@ def _self(chart: Chart) -> Chapter:
         Statement(f"{SIGNS[lagna.sign]} rising", LAGNA[lagna.sign], "neutral",
                   [f"Lagna at {lagna.degree_text} {_sign(lagna.sign)}",
                    f"BPHS 4.6-24 describes it as {SIGN_NATURE[lagna.sign]}"], icas("characteristics of the Lagnas")),
-        _lord(chart, 1),
+        lord_statement(chart, 1),
         Statement(f"Moon in {SIGNS[moon.sign]}", MOON[moon.sign], "neutral", [_in(moon)], icas("Moon in the signs")),
         Statement(f"Born under {moon.nakshatra}", f"Those born under it are described as {NAKSHATRA[moon.nakshatra]}.", "neutral",
                   [f"Moon in {moon.nakshatra}, pada {moon.pada}, ruled by {moon.nakshatra_lord}"],
@@ -344,7 +344,7 @@ def _relationships(chart: Chart, findings: list[Finding]) -> Chapter:
 def _wellbeing(chart: Chart) -> Chapter:
     helpers = [p.name for p in chart.planets if p.name in chart.benefics and p.house in GOOD_HOUSES]
     items = [
-        _lord(chart, 1), _points(chart, 1),
+        lord_statement(chart, 1), _points(chart, 1),
         Statement("Protection of the Lagna",
                   "A benefic in an angle or trine is named as a strong protection for the body." if helpers else
                   "No benefic holds an angle or trine, so regular habits matter more.",
@@ -353,7 +353,7 @@ def _wellbeing(chart: Chart) -> Chapter:
                    "No natural benefic in houses 1, 4, 5, 7, 9 or 10"], bphs("12.1-2 and notes")),
         _planet_line(chart.planet("Moon"), "Emotional balance", "The Moon shows how stress is absorbed and released.",
                      bphs("3.12-13")),
-        _lord(chart, 6), _points(chart, 6), _lord(chart, 8), _points(chart, 8),
+        lord_statement(chart, 6), _points(chart, 6), lord_statement(chart, 8), _points(chart, 8),
     ]
     return Chapter("wellbeing", "Well-being",
                    "General tendencies in energy and stress. This is not medical advice; see a doctor about any health concern.",
@@ -362,19 +362,28 @@ def _wellbeing(chart: Chart) -> Chapter:
 
 # --- time ------------------------------------------------------------------------------------
 
-def _period(chart: Chart, chain: list[Period]) -> Statement:
-    """A dasha judged by its lord's placement and dignity (BPHS 47.3-6)."""
+def period_houses(chart: Chart, lord: str) -> list[int]:
+    """The houses a period lord rules and occupies, which are what its period is about."""
+    p = chart.planet(lord)
+    return list(dict.fromkeys([*p.rules, p.house]))
+
+
+def period_statement(chart: Chart, chain: list[Period], over: bool = False) -> Statement:
+    """A dasha judged by its lord's placement and dignity (BPHS 47.3-6), in the past tense when it is over."""
     p, period = chart.planet(chain[-1].lord), chain[-1]
     tone, bad = _planet_tone(p), strains(p)
-    topics = names([_topic(h) for h in dict.fromkeys([*p.rules, p.house])])
+    topics = names([_topic(h) for h in period_houses(chart, p.name)])
     mood = {"supportive": "It is a comparatively helpful period.", "mixed": "Expect progress and friction together.",
             "challenging": "It is a period for patience, simplification and good support."}[tone]
-    text = f"Attention turns to {topics}. {mood}"
+    if over:
+        mood = {"supportive": "It was a comparatively helpful period.", "mixed": "Progress and friction came together.",
+                "challenging": "It was a period that asked for patience and good support."}[tone]
+    text = f"Attention {'was on' if over else 'turns to'} {topics}. {mood}"
     if len(chain) > 1:
         above = chain[-2].lord
         gap = house_from(p.sign, chart.planet(above).sign)
         if gap in DUSTHANA:
-            text += f" {p.name} and {above} are awkwardly placed from each other, so their aims can pull apart."
+            text += f" {p.name} and {above} are awkwardly placed from each other, so their aims {'could' if over else 'can'} pull apart."
             bad = [*bad, f"{p.name} is {ordinal(gap)} from the higher period lord {above}"]
             tone = "mixed" if tone == "supportive" else tone
     label = DASHA_LEVELS[len(chain) - 1]
@@ -386,27 +395,31 @@ def _current(chart: Chart, tree: DashaTree, on: datetime) -> Chapter:
     chain = active_periods(tree, on)
     intro = (f"Periods running on {on:%d %b %Y}." if chain else
              f"No Vimshottari period covers {on:%d %b %Y}. It falls outside the 120-year cycle from birth.")
-    return Chapter("current", "Now", intro, [_period(chart, chain[:i + 1]) for i in range(len(chain))])
+    return Chapter("current", "Now", intro, [period_statement(chart, chain[:i + 1]) for i in range(len(chain))])
+
+
+def window_statement(tree: DashaTree, title: str, w: Window, over: bool = False) -> Statement:
+    lords = [c.lord for c in active_periods(tree, datetime.combine(w.start, datetime.min.time()))][:2]
+    count = len(w.targets)
+    verb, tends, such = ("touched", "tended", "that time") if over else ("touch", "tends", "such times")
+    return Statement(
+        f"{title} window: {w.start:%b %Y} to {w.end:%b %Y}",
+        f"Jupiter and Saturn both {verb} {count} {title.lower()} point{'s' if count > 1 else ''}. "
+        f"The subject {tends} to come forward at {such}. It is not a {'record' if over else 'promise'} of an event.", "neutral",
+        [*w.targets, *([f"During {' / '.join(lords)}"] if lords else [])], TRADITION)
 
 
 def _windows(chart: Chart, tree: DashaTree, on: datetime, years: int) -> list[Statement]:
     out = []
     for title, targets in (("Relationship", relationship_targets(chart)), ("Career", career_targets(chart))):
         best = sorted(double_transits(chart, targets, on.date(), years), key=lambda w: (-len(w.targets), w.start))[:4]
-        for w in sorted(best, key=lambda w: w.start):
-            lords = [c.lord for c in active_periods(tree, datetime.combine(w.start, datetime.min.time()))][:2]
-            count = len(w.targets)
-            out.append(Statement(
-                f"{title} window: {w.start:%b %Y} to {w.end:%b %Y}",
-                f"Jupiter and Saturn both touch {count} {title.lower()} point{'s' if count > 1 else ''}. "
-                "The subject tends to come forward at such times. It is not a promise of an event.", "neutral",
-                [*w.targets, *([f"During {' / '.join(lords)}"] if lords else [])], TRADITION))
+        out += [window_statement(tree, title, w) for w in sorted(best, key=lambda w: w.start)]
     return out
 
 
 def _ahead(chart: Chart, tree: DashaTree, on: datetime, years: int = YEARS_AHEAD) -> Chapter:
     limit = on + timedelta(days=years * 365.25)
-    items = [_period(chart, [m, a]) for m in tree.periods for a in m.sub if on < a.start < limit]
+    items = [period_statement(chart, [m, a]) for m in tree.periods for a in m.sub if on < a.start < limit]
     if active_periods(tree, on):
         items += _windows(chart, tree, on, years)
     return Chapter("ahead", f"The next {years} years", "Upcoming sub-periods, then the strongest transit windows.", items)

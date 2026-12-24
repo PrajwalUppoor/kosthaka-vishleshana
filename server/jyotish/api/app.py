@@ -1,26 +1,30 @@
 """HTTP layer: validation, ownership and assembly. No astrology lives here."""
 import os
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import ENGINE_VERSION
 from ..calc.chart import compute_chart
 from ..calc.dasha import active_periods, dasha_tree
+from ..calc import ephemeris as eph
 from ..calc.ephemeris import AYANAMSHA, NODE_TYPE
 from ..calc.sensitivity import sensitivity
 from ..calc.transits import career_targets, double_transits, relationship_targets
 from ..calc.vargas import VARGAS
 from ..calc.vimsopaka import vimsopaka
-from ..constants import FIRST_DAY, LAST_DAY, SAV_HIGH, SAV_LOW, SIGN_LORDS, SIGNS, SIGNS_EN, YEARS_AHEAD
+from ..constants import NINE, NODES, FIRST_DAY, LAST_DAY, SAV_HIGH, SAV_LOW, SIGN_LORDS, SIGNS, SIGNS_EN, YEARS_AHEAD
 from ..reading.builder import build_reading
 from ..reading.day_reading import read_day
+from ..reading.layers import read_layers
+from ..reading.life import build_life, portrait, rising_choices
+from ..reading.untimed import read_untimed
 from ..reading.varga_reading import read_vargas
 from ..reading.vocabulary import GLOSSARY, HOUSES
 from ..rules.matching import compare
@@ -69,7 +73,16 @@ def find_places(q: str = Query(max_length=120)):
     return search(q)
 
 
+def _timed(p: Person) -> Person:
+    if not p.time_known:
+        raise HTTPException(409, f"This needs a birth time, and {p.name} has none. Add it under Edit birth details.")
+    return p
+
+
 def _row(p: Person) -> dict:
+    if not p.time_known:
+        moon = read_untimed(p.birth).places[1].signs
+        return {"person": p, "lagna": "", "moon": moon[0].split(" ")[0] if len(moon) == 1 else "", "nakshatra": ""}
     chart = compute_chart(p.birth)
     return {"person": p, "lagna": SIGNS[chart.lagna.sign], "moon": SIGNS[chart.planet("Moon").sign],
             "nakshatra": chart.planet("Moon").nakshatra}
@@ -106,20 +119,29 @@ def delete_person(found: Person = Depends(person), repo: PeopleRepository = Depe
 
 @router.get("/people/{person_id}/chart")
 def get_chart(found: Person = Depends(person)):
-    chart = compute_chart(found.birth)
-    return {"person": found, "chart": chart, "sensitivity": sensitivity(found.birth), "vargas": read_vargas(chart),
-            "vimsopaka": vimsopaka(chart)}
+    if not found.time_known:
+        return {"person": found, "untimed": read_untimed(found.birth)}
+    chart, moves = compute_chart(found.birth), sensitivity(found.birth)
+    return {"person": found, "chart": chart, "portrait": portrait(chart), "sensitivity": moves, "rising": rising_choices(chart, moves),
+            "vargas": read_vargas(chart), "vimsopaka": vimsopaka(chart)}
 
 
 @router.get("/people/{person_id}/reading")
 def get_reading(found: Person = Depends(person), as_of: date = Depends(on_date)):
-    chart = compute_chart(found.birth)
+    chart = compute_chart(_timed(found).birth)
     return build_reading(chart, dasha_tree(chart, found.birth), as_of, found.gender)
+
+
+@router.get("/people/{person_id}/life")
+def get_life(found: Person = Depends(person), as_of: date = Depends(on_date)):
+    chart = compute_chart(_timed(found).birth)
+    tree = dasha_tree(chart, found.birth)
+    return build_life(chart, tree, build_reading(chart, tree, as_of, found.gender), found.birth.local.date())
 
 
 @router.get("/people/{person_id}/timeline")
 def get_timeline(found: Person = Depends(person), as_of: date = Depends(on_date), years: int = Query(YEARS_AHEAD, ge=1, le=20)):
-    chart = compute_chart(found.birth)
+    chart = compute_chart(_timed(found).birth)
     tree = dasha_tree(chart, found.birth)
     return {"as_of": as_of, "dasha": tree,
             "active": [p.lord for p in active_periods(tree, datetime.combine(as_of, datetime.min.time()))],
@@ -129,12 +151,19 @@ def get_timeline(found: Person = Depends(person), as_of: date = Depends(on_date)
 
 @router.get("/people/{person_id}/day")
 def get_day(found: Person = Depends(person), as_of: date = Depends(on_date)):
-    chart = compute_chart(found.birth)
+    chart = compute_chart(_timed(found).birth)
     return read_day(chart, dasha_tree(chart, found.birth), as_of, found.tz_offset)
 
 
+@router.get("/people/{person_id}/layers")
+def get_layers(found: Person = Depends(person), as_of: date = Depends(on_date)):
+    chart = compute_chart(_timed(found).birth)
+    tree = dasha_tree(chart, found.birth)
+    return read_layers(chart, tree, read_day(chart, tree, as_of, found.tz_offset), found.gender)
+
+
 def _match(a: Person, b: Person, as_of: date) -> dict:
-    return {"bride": a, "groom": b, "match": compare(compute_chart(a.birth), compute_chart(b.birth), as_of)}
+    return {"bride": a, "groom": b, "match": compare(compute_chart(_timed(a).birth), compute_chart(_timed(b).birth), as_of)}
 
 
 @router.get("/match")
@@ -183,6 +212,24 @@ def analyse_reading(found: Person = Depends(unsaved), as_of: date = Depends(on_d
     return get_reading(found, as_of)
 
 
+@router.post("/analyse/life")
+def analyse_life(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
+    return get_life(found, as_of)
+
+
+class SkyIn(BaseModel):
+    on: date = Field(ge=FIRST_DAY, le=LAST_DAY)
+
+
+@router.post("/analyse/sky")
+def analyse_sky(data: SkyIn, _: None = Depends(analyst)):
+    """Where the planets stand at noon UTC. The date can be a birthday, so it travels in the body too."""
+    jd = eph.julian_day(datetime.combine(data.on, time(12)))
+    found = {name: eph.position(jd, name) for name in NINE}
+    return [{"name": n, "longitude": round(lon, 3), "sign": int(lon // 30), "retrograde": speed < 0 and n not in NODES}
+            for n, (lon, speed) in found.items()]
+
+
 @router.post("/analyse/timeline")
 def analyse_timeline(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
     return get_timeline(found, as_of, YEARS_AHEAD)
@@ -191,6 +238,11 @@ def analyse_timeline(found: Person = Depends(unsaved), as_of: date = Depends(on_
 @router.post("/analyse/day")
 def analyse_day(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
     return get_day(found, as_of)
+
+
+@router.post("/analyse/layers")
+def analyse_layers(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
+    return get_layers(found, as_of)
 
 
 @router.post("/analyse/match")

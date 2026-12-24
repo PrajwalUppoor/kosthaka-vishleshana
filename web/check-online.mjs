@@ -1,20 +1,38 @@
-// Browser check of the hosted app: guests, accounts and phones. Usage: node check-online.mjs <url> <screenshot folder>
+// Browser check of the hosted app: guests, accounts and phones. Usage: node check-online.mjs <url> <screenshot folder> [sizes, such as wide,phone]
 // Run the app with JYOTISH_HOST=localhost and a throwaway JYOTISH_DATA_DIR. It makes and deletes test accounts.
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 
-const [url, shots] = process.argv.slice(2)
+const [url, shots, only] = process.argv.slice(2)
 const problems = []
 const expect = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) problems.push(what) }
-const browser = await chromium.launch({ channel: 'chrome' })
+// SAFARI=1 checks in Safari's engine instead, which signs in only over https (npx playwright-core install webkit), or name its program file
+const safari = process.env.SAFARI
+const browser = await (safari ? webkit.launch(safari === '1' ? {} : { executablePath: safari }) : chromium.launch({ channel: 'chrome' }))
+// When a step never comes, say what was on the screen and still being fetched, and leave no browser behind
+const waiting = new Set()
+const follow = page => page.on('request', r => waiting.add(r)).on('requestfinished', r => waiting.delete(r)).on('requestfailed', r => waiting.delete(r))
+process.on('uncaughtException', async e => {
+  console.log('STOPPED', e.message.split('\n')[0], (e.stack.match(/check[\w-]*\.mjs:\d+/) ?? [''])[0])
+  for (const p of browser.contexts().flatMap(c => c.pages())) {
+    const text = await p.evaluate(() => [document.readyState, ...performance.getEntriesByType('resource').slice(-4).map(r => r.name.replace(location.origin, '')), document.body?.innerText.replace(/\s+/g, ' ').slice(0, 700)].join(' | '), null).catch(x => x.message)
+    console.log('  ', p.url(), text)
+    await p.screenshot({ path: `${shots}/stopped.png`, timeout: 5000 }).catch(() => {})
+  }
+  console.log('   still being fetched:', [...waiting].map(r => r.url()).join(' ') || 'nothing')
+  console.log(problems.join('\n'))
+  await browser.close()
+  process.exit(1)
+})
 const stamp = Date.now().toString(36)
 
-for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], ['small', 360, 640], ['tiny', 320, 568]]) {
+for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], ['small', 360, 640], ['tiny', 320, 568]].filter(([size]) => !only || only.split(',').includes(size))) {
   const phone = width < 600
   const open = async () => {
-    const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 })
+    const context = await browser.newContext({ ignoreHTTPSErrors: Boolean(safari), viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 })
     const page = await context.newPage()
+    follow(page)
     page.on('pageerror', e => problems.push(`${size} error: ${e.message}`))
-    page.on('console', m => { if (m.type() === 'error' && !/40[139]|422/.test(m.text())) problems.push(`${size} console: ${m.text()}`) })
+    page.on('console', m => { if (m.type() === 'error' && !(safari && /Refused to apply a stylesheet/.test(m.text())) && !/40[139]|422/.test(m.text())) problems.push(`${size} console: ${m.text()}`) })
     await page.goto(url)
     return page
   }
@@ -37,35 +55,53 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   const tab = name => page.getByRole('navigation', { name: 'Chart views' }).getByRole('link', { name }).click()
   const fill = async (name, date, p = page) => {
     await p.getByLabel('Name').fill(name)
-    await p.getByLabel('Gender').selectOption('Other')
     await p.getByLabel('Birth date').fill(date)
-    await p.getByLabel('Birth time').fill('12:00:00')
+    await p.getByLabel('Hour').fill('12')
+    await p.getByLabel('Minute').fill('00')
+    await p.getByRole('button', { name: 'PM', exact: true }).click()
     await p.getByLabel('Birthplace').fill('banglore')
     await p.getByRole('option').filter({ hasText: 'Karnataka' }).first().click()
   }
 
   // A guest reads a chart without an account
   await page.getByRole('heading', { name: 'Read a birth chart' }).waitFor()
+  await page.getByText('The sky today').waitFor()
   await look('guest')
-  await page.getByRole('link', { name: 'Read a chart' }).click()
-  await look('guest-form')
   await fill('Guest One', '1 Jan 2000')
+  await look('guest-form')
   await page.getByRole('button', { name: 'Open chart' }).click()
-  await page.locator('.areas').waitFor()
+  await page.locator('.lines').waitFor()
   expect(await page.getByText('Not saved.').isVisible(), `${size}: an unsaved chart says so`)
   await look('chart')
-  for (const [name, ready] of [['Full reading', '.chapter'], ['Timing', '.sub-periods em'], ['Transits', '.varga-reading .statement'], ['Workings', '.points']]) {
-    await tab(name)
-    await page.locator(ready).first().waitFor()
+  await page.getByRole('button', { name: 'North Indian' }).click()
+  await page.locator('.north-chart').scrollIntoViewIfNeeded()
+  const chart = await page.locator('.north-chart').boundingBox()
+  expect(chart.width > Math.min(width - 40, 500), `${size}: the North Indian chart is big enough to read (${Math.round(chart.width)}px)`)
+  await look('north')
+  await page.getByRole('button', { name: 'South Indian' }).click()
+  const cut = await page.locator('.grid-centre').evaluate(e => e.scrollHeight - e.clientHeight)
+  expect(cut <= 0, `${size}: the chosen house is not cut off`)
+  await page.getByRole('button', { name: 'Share a card' }).click()
+  await page.locator('.share img').waitFor()
+  await look('share')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  for (const [name, ready, part] of [['So far', '.dated'], ['What’s ahead', '.plot'], ['Life areas', '.chapter'], ['Layers', '.layer-list'], ['Today', '.varga-reading .statement'], ['Details', '.chapter'],
+    ['Details', '.varga-reading .statement', 'Divisional charts'], ['Details', '.sub-periods em', 'All periods'], ['Details', '.points', 'Workings']]) {
+    if (!part) await tab(name)
+    else await page.getByRole('navigation', { name: 'Details' }).getByRole('link', { name: part }).click()
+    await page.locator(ready).first().waitFor({ state: 'attached' })
     await page.waitForTimeout(150)
-    const seen = await page.locator('.tabs .active').evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })
-    expect(seen, `${size}: the ${name} tab is in view`)
-    await look(name.toLowerCase().replace(' ', '-'))
+    for (const e of await page.locator('nav.tabs .active, nav.filters .active').all()) {
+      const seen = await e.evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })
+      expect(seen, `${size}: ${part ?? name} is in view among its tabs`)
+    }
+    expect(await page.getByText('Not saved.').isVisible(), `${size}: ${part ?? name} still says the chart is not saved`)
+    await look((part ?? name).toLowerCase().replace(/\W+/g, '-'))
   }
   if (phone) {
-    await tab('Full reading')
+    await tab('Details')
     await page.locator('.chapter').nth(5).scrollIntoViewIfNeeded()
-    await page.mouse.wheel(0, 2500)
+    await page.evaluate(() => scrollBy(0, 2500))
     await page.waitForTimeout(300)
     const at = await page.evaluate(() => [document.querySelector('.tabs').getBoundingClientRect().top, innerHeight - document.querySelector('.site nav').getBoundingClientRect().bottom])
     expect(Math.abs(at[0]) < 1 && Math.abs(at[1]) < 1, `${size}: tabs stay at the top and main links at the bottom (${at})`)
@@ -73,15 +109,15 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   }
   await page.reload()
   await page.getByRole('heading', { level: 1, name: 'Guest One' }).waitFor()
+  await tab('You')
   await page.getByRole('link', { name: 'Edit birth details' }).click()
   await page.getByLabel('Name').fill('Guest Renamed')
   await page.getByRole('button', { name: 'Update chart' }).click()
   await page.getByRole('heading', { level: 1, name: 'Guest Renamed' }).waitFor()
-  await main('People').click()
-  await page.getByRole('link', { name: 'Read a chart' }).click()
+  await main('Home').click()
   await fill('Guest Two', '5 May 1998')
   await page.getByRole('button', { name: 'Open chart' }).click()
-  await page.locator('.areas').waitFor()
+  await page.locator('.lines').waitFor()
   await main('Matching').click()
   await page.getByLabel('Bride').selectOption({ label: 'Guest Renamed (not saved)' })
   await page.getByLabel('Groom').selectOption({ label: 'Guest Two (not saved)' })
@@ -89,7 +125,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await look('matching')
 
   // They make an account and keep one of the charts
-  await main('People').click()
+  await main('Home').click()
   await page.getByRole('link', { name: /Guest Renamed/ }).click()
   await page.getByRole('link', { name: 'Sign in to save' }).click()
   await look('sign-in')
@@ -117,6 +153,8 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await page.getByRole('heading', { name: 'People' }).waitFor()
   expect(await page.locator('.people li').count() === 2, `${size}: one saved and one unsaved`)
   await look('people')
+  const thumbs = await page.locator('.mini').evaluateAll(all => all.map(e => e.getBoundingClientRect().width))
+  expect(thumbs.length > 0 && thumbs.every(w => w < 60), `${size}: the small charts beside names are small (${thumbs})`)
 
   // Signed in, a chart can still be opened without saving
   await page.getByRole('link', { name: 'Add a person' }).click()

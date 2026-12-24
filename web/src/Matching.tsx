@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { monthSpan, useApi, type MatchView, type PersonRow } from './api'
+import { monthSpan, timeKnown, useApi, type MatchView, type PersonRow } from './api'
 import { Explained, Loading, Problem, useAccount, useMeta, useTitle } from './ui'
 import { isUnsaved } from './unsaved'
 
@@ -25,12 +25,13 @@ export function Matching() {
 
   const pick = (side: Side, label: string, value: string) => <label className="field"><span>{label}</span>
     <select value={value} onChange={e => {
-      const next = new URLSearchParams(params)
+      const next = new URLSearchParams(location.search) // `params` can be one choice behind when two are made quickly
       next.set(side, e.target.value)
       setParams(next, { replace: true })
     }}>
       <option value="">Choose a person</option>
-      {everyone.map(({ person }) => <option key={person.id} value={person.id}>{person.name}{isUnsaved(person.id) && ' (not saved)'}</option>)}
+      {everyone.map(({ person }) => <option key={person.id} value={person.id} disabled={!timeKnown(person)}>
+        {person.name}{isUnsaved(person.id) && ' (not saved)'}{!timeKnown(person) && ' (needs a birth time)'}</option>)}
     </select></label>
   return <main className="page">
     <h1>Matching</h1>

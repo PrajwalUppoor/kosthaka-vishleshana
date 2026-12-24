@@ -15,6 +15,7 @@ export function Transits({ id, date, lagna, tzOffset, onDate }: Props) {
   const { data, error, reload } = useApi<Day>(`/people/${id}/day?as_of=${encodeURIComponent(date)}`)
   const zone = offset(tzOffset)
   return <>
+    <h2>Transits for {day(date)}</h2>
     <div className="day-steps">
       <button className="button" onClick={() => onDate(shift(date, -1))}>Previous day</button>
       <button className="button" onClick={() => onDate(shift(date, 1))}>Next day</button>
@@ -22,7 +23,7 @@ export function Transits({ id, date, lagna, tzOffset, onDate }: Props) {
     {error ? <Problem error={error} retry={reload} /> : !data ? <Loading /> : <div className="overview">
       <section className="chart-side" aria-label="Transit chart">
         <ChartGrid label={`Transits on ${day(data.as_of)}`} lagna={lagna} occupants={data.bodies}>
-          <h2>Transits</h2>
+          <h3 className="centre-title">Transits</h3>
           <p className="centre-sub">{day(data.as_of)} at noon</p>
         </ChartGrid>
         <p className="hint">Planets at noon ({zone}, the birth place’s clock), in houses counted from the birth <Explained text="Lagna" />.</p>

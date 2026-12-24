@@ -1,7 +1,7 @@
 # Jyotish
 
 A Vedic astrology workspace. It calculates a birth chart, explains it in plain English with a source and
-counter-evidence for each statement, and shows timing and marriage matching. It runs privately on one computer, or online
+counter-evidence for each statement, shows life periods by age and what is ahead, and matches charts for marriage. It runs privately on one computer, or online
 with an account for each person. It works on phones and can be added to the home screen.
 
 ## Run
@@ -15,6 +15,8 @@ If PowerShell blocks scripts, use `powershell -ExecutionPolicy Bypass -File .\st
 
 People are stored in `%LOCALAPPDATA%\Jyotish\library.db`, outside this folder. Copy that file to back it up. Set
 `JYOTISH_DATA_DIR` to keep it elsewhere. The app answers only on this computer and makes no internet requests.
+
+**Without a birth time:** choose "I don't know the birth time". Only what is certain without it is shown.
 
 **Without saving:** "Open without saving" reads a chart and keeps its details only in that browser tab.
 
@@ -33,10 +35,14 @@ Each layer uses only the ones before it.
 | Reading | `server/jyotish/reading` | Turns the results into chapters and verdicts |
 | Storage | `server/jyotish/storage` | People library behind the `PeopleRepository` interface; accounts; offline town search |
 | API | `server/jyotish/api` | `/api/v1`: validation, sign-in and ownership only |
-| Interface | `web/src` | React pages that use only the API |
+| Interface | `web/src` | React pages that use only the API. three.js draws the Layers page and is fetched only there |
 
 **Add a yoga:** write a function in `rules/yogas.py` that takes a `Chart` and returns a list of `Finding`, then add it
 to `RULES`. It appears in the reading without other changes.
+
+**Layers:** for each bhava, `reading/layers.py` stacks the birth chart (position, aspect and conjunction, as the class notes
+teach it), one divisional chart, and the day's transits. `BHAVA_VARGA` names the divisional chart for each bhava. `decide` turns
+the three into yes, later, unclear or no. No text used here states that last rule, and the page says so.
 
 **Source labels:** every statement carries one. `BPHS` verses were compared with the scans in the parent folder. `ICAS`
 means the course notes. `P.V.R. Narasimha Rao` is a modern textbook, used where the scans give no method: D5, D6, D8, D11,
@@ -55,7 +61,8 @@ From `server/`: `.venv\Scripts\python -m pytest`. The chart tests compare agains
 folder. `tests/celebrities.py` holds 24 published celebrity horoscopes from the class notes and BPHS; the tests check
 positions and exactly who has each yoga. `tests/test_grounding.py` works out positions again from the ephemeris and
 checks each sentence and source. For the browser test, run the app with a throwaway `JYOTISH_DATA_DIR` holding at least
-two people, then from `web/`: `node check.mjs http://127.0.0.1:8300 <screenshot folder>`. For accounts, guests and phone
+two people, then from `web/`: `node check.mjs http://127.0.0.1:8300 <screenshot folder>`. Add `desktop` or `phone` to run one size. Set
+`SAFARI=1` to run either browser check in Safari's engine, which lays some things out differently. For accounts, guests and phone
 sizes, start the app with `JYOTISH_HOST=localhost` and `PORT=8391` as well and run
 `node check-online.mjs http://localhost:8391 <screenshot folder>`.
 

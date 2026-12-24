@@ -18,7 +18,7 @@ export interface Meta {
 }
 export interface Varga { sign: number; house: number; dignity: string | null }
 export interface Point {
-  name: string; sign: number; degree_text: string; nakshatra: string; nakshatra_lord: string; pada: number
+  name: string; longitude: number; sign: number; degree_text: string; nakshatra: string; nakshatra_lord: string; pada: number
   vargas: Record<string, Varga>  // 'D2' to 'D60'
 }
 export interface Planet extends Point {
@@ -36,7 +36,27 @@ export interface Sensitivity {
   changes: { direction: string; seconds: number; what: string; before: string; after: string; effects: string[] }[]
   lagna_holds: Record<string, { earlier: number | null; later: number | null }>
 }
-export interface ChartView { person: Person; chart: Chart; sensitivity: Sensitivity; vargas: Chapter[]; vimsopaka: Strength[] }
+export interface Rising { when: 'given' | 'earlier' | 'later'; seconds: number; sign: string; english: string; text: string }
+export interface Untimed {
+  character: string; chapter: Chapter; hidden: string[]
+  places: { planet: string; signs: string[]; dignity: string | null }[]
+}
+/** Without a birth time the server sends only `untimed`. */
+export type AnyChart = ChartView | { person: Person; untimed: Untimed }
+export interface SkyBody { name: string; longitude: number; sign: number; retrograde: boolean }
+export interface Entry {
+  start: string; end: string; age_from: number; age_to: number; stage: string; kind: string; title: string
+  areas: string[]; statement: Statement; running: boolean; moments: Entry[]
+}
+export interface Row { id: string; label: string; spans: { start: string; end: string; label: string }[] }
+export interface Portrait { character: string; shadow: string }
+export interface Life {
+  as_of: string; born: string; past: Entry[]; ahead: Entry[]
+  summary: { label: string; text: string; tone: Tone; to: string }[]; picture: Row[]; questions: Statement[]
+}
+export interface ChartView {
+  person: Person; chart: Chart; portrait: Portrait; rising: Rising[]; sensitivity: Sensitivity; vargas: Chapter[]; vimsopaka: Strength[]
+}
 export interface Strength { planet: string; scores: Record<string, number>; grade: string; effect: string }
 export interface Statement {
   title: string; text: string; tone: Tone; evidence: string[]; counter: string[]
@@ -47,6 +67,17 @@ export interface Chapter {
   verdict: { tone: Tone; text: string; supports: number; strains: number } | null
 }
 export interface Reading { as_of: string; headline: string[]; chapters: Chapter[] }
+export interface LayerView {
+  id: 'birth' | 'varga' | 'gochara'; title: string; intro: string; first: number; focus: number
+  bodies: { name: string; sign: number; retrograde: boolean }[]
+  links: { planet: string; kind: 'inside' | 'aspect' | 'conjunction'; sign: number; tone: Tone }[]
+  statements: Statement[]; verdict: { tone: Tone; text: string; supports: number; strains: number }
+}
+export interface Bhava {
+  house: number; title: string; covers: string; lord: string; layers: LayerView[]
+  outcome: { answer: 'yes' | 'later' | 'unclear' | 'effort'; title: string; text: string; timing: Statement }
+}
+export interface LayersView { as_of: string; bhavas: Bhava[] }
 export interface Period { lord: string; start: string; end: string; sub: Period[] }
 export interface TransitWindow { start: string; end: string; targets: string[]; houses: number[] }
 export interface Timeline {
@@ -66,6 +97,9 @@ export interface MatchView {
     windows: { start: string; end: string; bride: string[]; groom: string[] }[]
   }
 }
+
+export const timeKnown = (p: Person) => p.birth_local.includes('T')
+export const bornAt = (p: Person) => timeKnown(p) ? `${day(p.birth_local)} at ${clock(p.birth_local)}` : `${day(p.birth_local)}, time not known`
 
 /** Sign of a body in any chart, the birth chart (D1) included. */
 export const signIn = (p: Point, code: string) => code === 'D1' ? p.sign : p.vargas[code].sign

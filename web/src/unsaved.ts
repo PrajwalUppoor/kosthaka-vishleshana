@@ -1,4 +1,6 @@
 /** Charts opened without saving. The birth details stay in this browser tab and go to the server only to be calculated. */
+import { forgetTicks } from './ticks'
+
 export type Details = Record<string, unknown>
 
 const KEY = 'jyotish-unsaved'
@@ -23,4 +25,5 @@ export function dropUnsaved(id: string) {
 export function dropAllUnsaved() {
   kept = {}
   store()
+  forgetTicks()
 }
