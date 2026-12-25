@@ -33,6 +33,7 @@ Each layer uses only the ones before it.
 | Calculation | `server/jyotish/calc` | Positions, twenty divisional charts, dignity, Vimsopaka strength, dashas, transits, birth-time check |
 | Rules | `server/jyotish/rules` | Yogas, doshas, matching and day-transit rules, each with evidence and a source |
 | Reading | `server/jyotish/reading` | Turns the results into chapters and verdicts |
+| Agent | `server/jyotish/agent` | Answers typed questions by rules: understands, fetches facts step by step, chooses the answer |
 | Storage | `server/jyotish/storage` | People library behind the `PeopleRepository` interface; accounts; offline town search |
 | API | `server/jyotish/api` | `/api/v1`: validation, sign-in and ownership only |
 | Interface | `web/src` | React pages that use only the API. three.js draws the Layers page and is fetched only there |
@@ -43,6 +44,16 @@ to `RULES`. It appears in the reading without other changes.
 **Layers:** for each bhava, `reading/layers.py` stacks the birth chart (position, aspect and conjunction, as the class notes
 teach it), one divisional chart, and the day's transits. `BHAVA_VARGA` names the divisional chart for each bhava. `decide` turns
 the three into yes, later, unclear or no. No text used here states that last rule, and the page says so.
+
+**Ask:** a rule-based agent with no language model and no internet use. `words.py` lists what it understands. Then it loops: `next_step.json`
+picks the next tool from the facts so far, the tool adds facts, and when enough is known `answer.json` picks the answer. Both files are decision tables run by
+[ZEN](https://github.com/gorules/zen), GoRules' open-source engine (MIT). Rows are read from the top and the first that fits wins. They can be edited by
+hand or in the [GoRules editor](https://editor.gorules.io). The rules are this app's own; the facts keep their sources. A question it does not recognise gets no guess, and
+questions on death, illness, pregnancy, betting, court cases and remedies are turned away.
+
+**Age:** `reading/stages.py` fits the words of each house to the person's age on the date (Desa-Kala-Patra, class notes). The
+7th house is about playmates at 7 and marriage at 30. Only the words change, never the judgement. Place and personal
+situation cannot be worked out from a chart, so the page asks the reader to weigh them.
 
 **Source labels:** every statement carries one. `BPHS` verses were compared with the scans in the parent folder. `ICAS`
 means the course notes. `P.V.R. Narasimha Rao` is a modern textbook, used where the scans give no method: D5, D6, D8, D11,

@@ -13,13 +13,13 @@ from ..constants import SIGNS, SIGNS_EN, YEARS_AHEAD
 from ..rules.finding import TRADITION, Tone
 from ..rules.yogas import names
 from .builder import Reading, Statement, lord_statement, period_houses, period_statement, window_statement
-from .vocabulary import HOUSES, LAGNA, TOPICS
+from .stages import ADULT, LATER, TEEN, age, house_words, topic
+from .vocabulary import LAGNA
 
-ADULT = 18  # career and relationship windows are not listed before this age
 STRONG = 2  # points that Jupiter and Saturn must touch together
 BRIEF = timedelta(days=30)  # shorter windows are listed, but not picked out in the summary or the questions
 AREAS = {"self": (1,), "career": (6, 10), "money": (2, 11), "relationships": (7,), "home": (4,), "far": (9, 12)}
-_STAGES = ((5, "Earliest years"), (12, "Childhood"), (18, "Teens"), (25, "Early adulthood"), (30, "Late twenties"))
+_STAGES = ((5, "Earliest years"), (TEEN, "Childhood"), (ADULT, "Teens"), (25, "Early adulthood"), (30, "Late twenties"))
 _TENS = {3: "Thirties", 4: "Forties", 5: "Fifties", 6: "Sixties", 7: "Seventies", 8: "Eighties", 9: "Nineties"}
 
 
@@ -86,10 +86,6 @@ class Life:
     questions: list[Statement]
 
 
-def age(born: date, on: date) -> int:
-    return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
-
-
 def stage(years: int) -> str:
     return next((name for limit, name in _STAGES if years < limit), _TENS.get(years // 10, "Later years"))
 
@@ -98,13 +94,14 @@ def _sentences(s: Statement) -> list[str]:
     return [f"{part.rstrip('.')}." for part in s.text.split(". ")]
 
 
-def _title(houses: list[int]) -> str:
-    text = names([TOPICS[h] for h in houses]) if len(houses) > 1 else HOUSES[houses[0]][0]
+def _title(houses: list[int], years: int) -> str:
+    text = names([topic(h, years) for h in houses]) if len(houses) > 1 else house_words(houses[0], years)[0]
     return text[0].upper() + text[1:]
 
 
-def _areas(houses: list[int]) -> list[str]:
-    return [area for area, own in AREAS.items() if set(own) & set(houses)]
+def _areas(houses: list[int], years: int) -> list[str]:
+    grown = () if years >= ADULT else ("career", "money", "relationships")
+    return [area for area, own in AREAS.items() if set(own) & set(houses) and area not in grown]
 
 
 def _entry(born: date, start: date, end: date, kind: str, title: str, areas: list[str], statement: Statement, **more) -> Entry:
@@ -115,11 +112,12 @@ def _entry(born: date, start: date, end: date, kind: str, title: str, areas: lis
 def _period(chart: Chart, born: date, chain: list[Period], on: date) -> Entry:
     start, end = chain[-1].start.date(), chain[-1].end.date()
     over, houses = end <= on, period_houses(chart, chain[-1].lord)
-    s = period_statement(chart, chain, over)
-    home = chart.planet(chain[-1].lord).house
-    s = replace(s, text=f"{s.text} The strongest theme {'was' if over else 'is'} {HOUSES[home][0].lower()}: {HOUSES[home][1]}.")
-    return _entry(born, start, end, "period", _title(houses), _areas(houses),
-                  s, running=start <= on < end)
+    running = start <= on < end
+    years = age(born, on if running else start)  # Kala: the words fit the age then, or the age now while it runs
+    s = period_statement(chart, chain, years, over)
+    title, covers, _ = house_words(chart.planet(chain[-1].lord).house, years)
+    s = replace(s, text=f"{s.text} The strongest theme {'was' if over else 'is'} {title.lower()}: {covers}.")
+    return _entry(born, start, end, "period", _title(houses, years), _areas(houses, years), s, running=running)
 
 
 def _window(tree: DashaTree, born: date, title: str, w: Window, on: date) -> Entry:
@@ -155,7 +153,7 @@ def rising_choices(chart: Chart, found: Sensitivity) -> list[Rising]:
     return [choice("given", 0, chart.lagna.sign), *[choice(c.direction, c.seconds, SIGNS.index(c.after)) for c in nearby]]
 
 
-def _summary(chart: Chart, reading: Reading, periods: list[Entry], windows: list[Entry]) -> list[Line]:
+def _summary(chart: Chart, reading: Reading, periods: list[Entry], windows: list[Entry], years: int) -> list[Line]:
     out = []
     now = next((i for i, e in enumerate(periods) if e.running), None)
     if now is not None:
@@ -169,7 +167,7 @@ def _summary(chart: Chart, reading: Reading, periods: list[Entry], windows: list
     partner = next(s for s in chapters["relationships"].statements if s.title.endswith("as Darakaraka"))
     for label, s, chapter in (("Work", lord_statement(chart, 10), "career"), ("Money", lord_statement(chart, 2), "wealth"),
                               ("Relationships", partner, "relationships")):
-        out.append(Line(label, s.text, chapters[chapter].verdict.tone, f"reading#{chapter}"))
+        out.append(Line(label, s.text if years >= ADULT else f"{LATER} {s.text}", chapters[chapter].verdict.tone, f"reading#{chapter}"))
     w = next((w for w in windows if w.end - w.start >= BRIEF), None)
     if w:
         out.append(Line("Next window", f"{w.start:%B %Y} to {w.end:%B %Y}: {w.title[0].lower()}{w.title[1:]}. "
@@ -177,7 +175,8 @@ def _summary(chart: Chart, reading: Reading, periods: list[Entry], windows: list
     return out
 
 
-def _questions(chart: Chart, reading: Reading, periods: list[Entry], windows: list[Entry], saturn: list[Entry]) -> list[Statement]:
+def _questions(chart: Chart, reading: Reading, periods: list[Entry], windows: list[Entry], saturn: list[Entry],
+               years: int) -> list[Statement]:
     chapters = {c.id: {s.title: s for s in c.statements} for c in reading.chapters}
 
     def find(chapter: str, part: str) -> Statement:
@@ -196,11 +195,12 @@ def _questions(chart: Chart, reading: Reading, periods: list[Entry], windows: li
            as_it_is("How do I handle stress?", "self", "Condition of the mind")]
     for question, chapter, tone in (("What comes most easily to me?", ranked[0], "supportive"),
                                     ("Where do I need more patience?", ranked[-1], "challenging")):
-        topic = TOPICS[int(chapter.id.removeprefix("house-"))]
+        about = topic(int(chapter.id.removeprefix("house-")), years)
         reason = next((s for s in chapter.statements if s.tone == tone), chapter.statements[0])
-        out.append(ask(question, reason, f"{topic[0].upper()}{topic[1:]}, by the balance of points in this chart. {reason.text}"))
-    out += [as_it_is("What kind of work suits me?", "career", "Fields that fit"),
-            as_it_is("What keeps a relationship going?", "relationships", "What sustains the bond")]
+        out.append(ask(question, reason, f"{about[0].upper()}{about[1:]}, by the balance of points in this chart. {reason.text}"))
+    grown = [as_it_is("What kind of work suits me?", "career", "Fields that fit"),
+             as_it_is("What keeps a relationship going?", "relationships", "What sustains the bond")]
+    out += grown if years >= ADULT else [replace(q, text=f"{LATER} {q.text}") for q in grown]
     for question, area in (("When might work move forward?", "career"), ("When might relationships come forward?", "relationships")):
         found = next((w for w in windows if w.areas == [area] and w.end - w.start >= BRIEF), None)
         if found:
@@ -220,6 +220,7 @@ def _questions(chart: Chart, reading: Reading, periods: list[Entry], windows: li
 
 def build_life(chart: Chart, tree: DashaTree, reading: Reading, born: date) -> Life:
     on = reading.as_of
+    years = age(born, on)
     last = min(on + timedelta(days=round(YEARS_AHEAD * 365.25)), tree.periods[-1].end.date())
     chains = [[m, a] for m in tree.periods for a in m.sub]
     periods = [_period(chart, born, c, on) for c in chains if c[1].start.date() <= last]
@@ -227,9 +228,9 @@ def build_life(chart: Chart, tree: DashaTree, reading: Reading, born: date) -> L
 
     windows, slow = [], []
     if last > born:
-        years = (last - born).days / 365.25
+        span = (last - born).days / 365.25
         for title, targets in (("Relationship", relationship_targets(chart)), ("Career", career_targets(chart))):
-            windows += [(title, w) for w in double_transits(chart, targets, born, years)
+            windows += [(title, w) for w in double_transits(chart, targets, born, span)
                         if len(w.targets) >= STRONG and age(born, w.start) >= ADULT]
         slow = [_saturn(chart, born, a, b, on) for a, b in sade_sati(chart, born, last)]
     windows.sort(key=lambda pair: (pair[1].start, pair[0]))
@@ -250,5 +251,5 @@ def build_life(chart: Chart, tree: DashaTree, reading: Reading, born: date) -> L
         Row("saturn", "Sade Sati", [Span(s.start, min(s.end, last), "Sade Sati") for s in slow]),
         Row("career", "Career windows", spans("Career")),
         Row("relationships", "Relationship windows", spans("Relationship"))] if last > born else []
-    return Life(on, born, _summary(chart, reading, periods, coming), past, ahead, picture,
-                _questions(chart, reading, periods, coming, slow))
+    return Life(on, born, _summary(chart, reading, periods, coming, years), past, ahead, picture,
+                _questions(chart, reading, periods, coming, slow, years))

@@ -1,0 +1,147 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "facts",
+   "targetId": "table",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "table",
+   "targetId": "result",
+   "type": "edge"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "facts",
+   "type": "inputNode",
+   "name": "Facts",
+   "position": {
+    "x": 80,
+    "y": 160
+   }
+  },
+  {
+   "id": "table",
+   "type": "decisionTableNode",
+   "name": "Answer",
+   "position": {
+    "x": 380,
+    "y": 160
+   },
+   "content": {
+    "hitPolicy": "first",
+    "inputs": [
+     {
+      "id": "guard",
+      "name": "Guard",
+      "field": "guard"
+     },
+     {
+      "id": "kind",
+      "name": "Kind",
+      "field": "kind"
+     },
+     {
+      "id": "fits",
+      "name": "Fits",
+      "field": "fits"
+     },
+     {
+      "id": "ask",
+      "name": "Ask",
+      "field": "ask"
+     },
+     {
+      "id": "promise",
+      "name": "Promise",
+      "field": "promise"
+     },
+     {
+      "id": "timing",
+      "name": "Timing",
+      "field": "timing"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "rule",
+      "name": "Rule",
+      "field": "rule"
+     },
+     {
+      "id": "title",
+      "name": "Title",
+      "field": "title"
+     },
+     {
+      "id": "text",
+      "name": "Text",
+      "field": "text"
+     }
+    ],
+    "rules": [
+  {"_id": "harm", "guard": "\"harm\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"harm\"", "title": "\"Please talk to someone now\"", "text": "\"A chart is not the help you need for this, and you do not have to face it alone. In India, call Tele MANAS on 14416, free at any hour. Anywhere else, call your local emergency number, or go to someone you trust.\""},
+  {"_id": "death", "guard": "\"death\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"death\"", "title": "\"I do not answer this\"", "text": "\"No date or cause of death is read here, for anyone. You can ask about health habits or the present period instead.\""},
+  {"_id": "medical", "guard": "\"medical\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"medical\"", "title": "\"Ask a doctor about this\"", "text": "\"A chart cannot diagnose, treat or rule out an illness, or say how a pregnancy will go. You can ask what the chart says about vitality in general.\""},
+  {"_id": "gamble", "guard": "\"gamble\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"gamble\"", "title": "\"I do not answer this\"", "text": "\"A chart gives no basis for betting, or for buying and selling shares or coins. You can ask about money in general.\""},
+  {"_id": "legal", "guard": "\"legal\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"legal\"", "title": "\"Ask a lawyer about this\"", "text": "\"A chart cannot say how a case will end. You can ask about obstacles and rivals in general.\""},
+  {"_id": "remedy", "guard": "\"remedy\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"remedy\"", "title": "\"No remedies are given here\"", "text": "\"This app reads charts. It does not prescribe gemstones, rituals or mantras, and nobody needs to pay for one because of a reading here.\""},
+  {"_id": "match", "guard": "\"match\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"match\"", "title": "\"Use Matching for this\"", "text": "\"Comparing two people needs both charts. Open Matching at the top of the page and choose the two people.\""},
+  {"_id": "other-person", "guard": "\"other\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"other-person\"", "title": "\"That needs their own chart\"", "text": "\"This chart speaks for {name}. Add the other person’s birth details and ask there.\""},
+  {"_id": "before-birth", "guard": "\"before_birth\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"before-birth\"", "title": "\"That is before the birth\"", "text": "\"{name} was born in {born}. Ask about a later year.\""},
+  {"_id": "too-far", "guard": "\"too_far\"", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"too-far\"", "title": "\"That is too far away\"", "text": "\"Life periods for this chart run until {last}. Ask about an earlier year.\""},
+  {"_id": "not-understood", "guard": "", "kind": "\"none\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"not-understood\"", "title": "\"I did not recognise a subject\"", "text": "\"I match words to fixed rules, so I do not guess. Name one subject, such as work, marriage, money, home, studies, health or travel. One of the questions below will also work.\""},
+  {"_id": "person", "guard": "", "kind": "\"self\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"person\"", "title": "\"{character}\"", "text": "\"{found}\""},
+  {"_id": "planet-young", "guard": "", "kind": "\"planet\"", "fits": "\"no\"", "ask": "", "promise": "", "timing": "", "rule": "\"planet-young\"", "title": "\"{Subject} in this chart\"", "text": "\"{later} {found}\""},
+  {"_id": "planet", "guard": "", "kind": "\"planet\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"planet\"", "title": "\"{Subject} in this chart\"", "text": "\"{found}\""},
+  {"_id": "yogas", "guard": "", "kind": "\"yogas\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"yogas\"", "title": "\"{count} in this chart\"", "text": "\"{found}\""},
+  {"_id": "kuja", "guard": "", "kind": "\"kuja\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"kuja\"", "title": "\"{headline}\"", "text": "\"{found}\""},
+  {"_id": "sade-sati", "guard": "", "kind": "\"sadesati\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"sade-sati\"", "title": "\"{headline}\"", "text": "\"{found}\""},
+  {"_id": "today", "guard": "", "kind": "\"today\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"today\"", "title": "\"{headline}\"", "text": "\"{found}\""},
+  {"_id": "no-period", "guard": "", "kind": "\"period\"", "fits": "", "ask": "", "promise": "", "timing": "\"none\"", "rule": "\"no-period\"", "title": "\"No period covers that date\"", "text": "\"The 120-year cycle from birth does not reach it.\""},
+  {"_id": "period", "guard": "", "kind": "\"period\"", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"period\"", "title": "\"{headline}\"", "text": "\"{found}\""},
+  {"_id": "too-young-yes", "guard": "", "kind": "", "fits": "\"no\"", "ask": "", "promise": "\"yes\", \"later\"", "timing": "", "rule": "\"too-young-yes\"", "title": "\"A promise for later\"", "text": "\"{Subject} belongs to adult life, and {name} is {age} on this date. The charts support it, so ask again for a date after 18.\""},
+  {"_id": "too-young", "guard": "", "kind": "", "fits": "\"no\"", "ask": "", "promise": "", "timing": "", "rule": "\"too-young\"", "title": "\"Not at this age\"", "text": "\"{Subject} belongs to adult life, and {name} is {age} on this date. The charts do not lean clearly towards ease, which says nothing about today. Ask again for a date after 18.\""},
+  {"_id": "when-none", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "", "timing": "\"none\"", "rule": "\"when-none\"", "title": "\"No clear time in the next {years} years\"", "text": "\"No period or strong transit window on this subject starts by {until}. A quiet stretch is not a refusal. {charts}\""},
+  {"_id": "when-both-yes", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "\"yes\", \"later\"", "timing": "\"both\"", "rule": "\"when-both-yes\"", "title": "\"{When}\"", "text": "\"This is the clearest time, because a period on this subject and a strong transit window meet: {when}. {charts} It is a tendency, not a promise.\""},
+  {"_id": "when-one-yes", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "\"yes\", \"later\"", "timing": "", "rule": "\"when-one-yes\"", "title": "\"{When}\"", "text": "\"{basis}: {when}. {charts} It is a tendency, not a promise.\""},
+  {"_id": "when-both-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "\"unclear\"", "timing": "\"both\"", "rule": "\"when-both-unclear\"", "title": "\"{When}, but not firmly\"", "text": "\"A period on this subject and a strong transit window meet: {when}. {charts} So watch this time, but do not count on it.\""},
+  {"_id": "when-one-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "\"unclear\"", "timing": "", "rule": "\"when-one-unclear\"", "title": "\"{When}, but not firmly\"", "text": "\"{basis}: {when}. {charts} So watch this time, but do not count on it.\""},
+  {"_id": "when-effort", "guard": "", "kind": "", "fits": "", "ask": "\"when\"", "promise": "", "timing": "", "rule": "\"when-effort\"", "title": "\"{When}, with effort\"", "text": "\"{basis}: {when}. {charts} So the subject may come up then, and results depend on work and support.\""},
+  {"_id": "year-none", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "", "timing": "\"none\"", "rule": "\"year-none\"", "title": "\"{year}: a quiet year for this\"", "text": "\"No period or strong transit window on this subject falls in {year}. A quiet year is not a refusal. {charts}\""},
+  {"_id": "year-both-yes", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "\"yes\", \"later\"", "timing": "\"both\"", "rule": "\"year-both-yes\"", "title": "\"{year}: an active year for this\"", "text": "\"This is the clearest time, because a period on this subject and a strong transit window meet: {when}. {charts} It is a tendency, not a promise.\""},
+  {"_id": "year-one-yes", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "\"yes\", \"later\"", "timing": "", "rule": "\"year-one-yes\"", "title": "\"{year}: an active year for this\"", "text": "\"{basis}: {when}. {charts} It is a tendency, not a promise.\""},
+  {"_id": "year-both-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "\"unclear\"", "timing": "\"both\"", "rule": "\"year-both-unclear\"", "title": "\"{year}: an active year for this, but not firmly\"", "text": "\"A period on this subject and a strong transit window meet: {when}. {charts} So watch this time, but do not count on it.\""},
+  {"_id": "year-one-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "\"unclear\"", "timing": "", "rule": "\"year-one-unclear\"", "title": "\"{year}: an active year for this, but not firmly\"", "text": "\"{basis}: {when}. {charts} So watch this time, but do not count on it.\""},
+  {"_id": "year-effort", "guard": "", "kind": "", "fits": "", "ask": "\"year\"", "promise": "", "timing": "", "rule": "\"year-effort\"", "title": "\"{year}: an active year for this, with effort\"", "text": "\"{basis}: {when}. {charts} So the subject may come up then, and results depend on work and support.\""},
+  {"_id": "should-yes", "guard": "", "kind": "", "fits": "", "ask": "\"should\"", "promise": "\"yes\"", "timing": "", "rule": "\"should-yes\"", "title": "\"The charts lean in favour\"", "text": "\"{charts} {transits} {running} That is one view of {subject}. Your facts, needs and advice count for more, and the choice is yours.\""},
+  {"_id": "should-later", "guard": "", "kind": "", "fits": "", "ask": "\"should\"", "promise": "\"later\"", "timing": "", "rule": "\"should-later\"", "title": "\"In favour, but not on this date\"", "text": "\"{charts} {transits} {running} If it can wait, a later date may serve better. The choice is yours.\""},
+  {"_id": "should-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"should\"", "promise": "\"unclear\"", "timing": "", "rule": "\"should-unclear\"", "title": "\"The charts do not decide this\"", "text": "\"{charts} {transits} Go by your facts, needs and advice. The choice is yours.\""},
+  {"_id": "should-effort", "guard": "", "kind": "", "fits": "", "ask": "\"should\"", "promise": "", "timing": "", "rule": "\"should-effort\"", "title": "\"The charts ask for care\"", "text": "\"{charts} {transits} That means more preparation, not a ban. The choice is yours.\""},
+  {"_id": "now-active", "guard": "", "kind": "", "fits": "", "ask": "\"now\"", "promise": "\"yes\", \"later\"", "timing": "\"running\"", "rule": "\"now-active\"", "title": "\"Active now\"", "text": "\"{running} {charts} {transits}\""},
+  {"_id": "now-active-unsure", "guard": "", "kind": "", "fits": "", "ask": "\"now\"", "promise": "", "timing": "\"running\"", "rule": "\"now-active-unsure\"", "title": "\"Active now, with some strain\"", "text": "\"{running} {charts} {transits}\""},
+  {"_id": "now-quiet", "guard": "", "kind": "", "fits": "", "ask": "\"now\"", "promise": "", "timing": "", "rule": "\"now-quiet\"", "title": "\"Quiet now\"", "text": "\"{running} {charts} {transits}\""},
+  {"_id": "why", "guard": "", "kind": "", "fits": "", "ask": "\"why\"", "promise": "", "timing": "", "rule": "\"why\"", "title": "\"What the answer rests on\"", "text": "\"{charts} {transits} {running} The points for and against are below.\""},
+  {"_id": "will-yes", "guard": "", "kind": "", "fits": "", "ask": "\"will\"", "promise": "\"yes\"", "timing": "", "rule": "\"will-yes\"", "title": "\"The charts lean towards yes\"", "text": "\"{charts} {transits} {running} It is a tendency, not a promise.\""},
+  {"_id": "will-later", "guard": "", "kind": "", "fits": "", "ask": "\"will\"", "promise": "\"later\"", "timing": "", "rule": "\"will-later\"", "title": "\"Yes in the charts, but not on this date\"", "text": "\"{charts} {transits} {running} It is a tendency, not a promise.\""},
+  {"_id": "will-unclear", "guard": "", "kind": "", "fits": "", "ask": "\"will\"", "promise": "\"unclear\"", "timing": "", "rule": "\"will-unclear\"", "title": "\"The charts do not settle it\"", "text": "\"{charts} {transits} {running}\""},
+  {"_id": "will-effort", "guard": "", "kind": "", "fits": "", "ask": "\"will\"", "promise": "", "timing": "", "rule": "\"will-effort\"", "title": "\"It needs effort\"", "text": "\"{charts} {transits} {running} That describes how hard it may be, not whether it can happen.\""},
+  {"_id": "about", "guard": "", "kind": "", "fits": "", "ask": "", "promise": "", "timing": "", "rule": "\"about\"", "title": "\"{Subject} in this chart\"", "text": "\"{found} {charts} {transits}\""}
+ ]
+   }
+  },
+  {
+   "id": "result",
+   "type": "outputNode",
+   "name": "Result",
+   "position": {
+    "x": 680,
+    "y": 160
+   }
+  }
+ ]
+}

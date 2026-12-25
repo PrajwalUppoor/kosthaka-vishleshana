@@ -1,5 +1,5 @@
 """Turns a chart into a sourced reading. Every statement keeps its evidence and counter-evidence."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from ..calc.chart import Chart, Planet
@@ -10,6 +10,7 @@ from ..constants import (DASHA_LEVELS, DUSTHANA, KENDRA, NODES, SAV_HIGH, SAV_LO
 from ..rules.finding import TRADITION, Finding, Source, Tone, bphs, icas
 from ..rules.yogas import find_yogas, names, strains
 from .lord_texts import LORD_TEXTS, sloka
+from .stages import ADULT, LATER, age, aged_note, topic
 from .vocabulary import FIELDS, HOUSES, LAGNA, MOON, NAKSHATRA, PLANETS, SIGN_NATURE, TOPICS
 
 GOOD_HOUSES = KENDRA + TRIKONA
@@ -368,11 +369,11 @@ def period_houses(chart: Chart, lord: str) -> list[int]:
     return list(dict.fromkeys([*p.rules, p.house]))
 
 
-def period_statement(chart: Chart, chain: list[Period], over: bool = False) -> Statement:
-    """A dasha judged by its lord's placement and dignity (BPHS 47.3-6), in the past tense when it is over."""
+def period_statement(chart: Chart, chain: list[Period], years: int, over: bool = False) -> Statement:
+    """A dasha judged by its lord's placement and dignity (BPHS 47.3-6), in words for the age, and in the past tense when it is over."""
     p, period = chart.planet(chain[-1].lord), chain[-1]
     tone, bad = _planet_tone(p), strains(p)
-    topics = names([_topic(h) for h in period_houses(chart, p.name)])
+    topics = names([topic(h, years) for h in period_houses(chart, p.name)])
     mood = {"supportive": "It is a comparatively helpful period.", "mixed": "Expect progress and friction together.",
             "challenging": "It is a period for patience, simplification and good support."}[tone]
     if over:
@@ -388,14 +389,19 @@ def period_statement(chart: Chart, chain: list[Period], over: bool = False) -> S
             tone = "mixed" if tone == "supportive" else tone
     label = DASHA_LEVELS[len(chain) - 1]
     return Statement(f"{' / '.join(c.lord for c in chain)} {label}", text, tone,
-                     [f"{period.start:%d %b %Y} to {period.end:%d %b %Y}", _in(p), *_strengths(p)], bphs("47.3-6"), bad)
+                     [f"{period.start:%d %b %Y} to {period.end:%d %b %Y}", _in(p), *_strengths(p), *aged_note(years)], bphs("47.3-6"), bad)
+
+
+def birthday(tree: DashaTree) -> date:
+    """The first period starts at birth."""
+    return tree.periods[0].start.date()
 
 
 def _current(chart: Chart, tree: DashaTree, on: datetime) -> Chapter:
     chain = active_periods(tree, on)
     intro = (f"Periods running on {on:%d %b %Y}." if chain else
              f"No Vimshottari period covers {on:%d %b %Y}. It falls outside the 120-year cycle from birth.")
-    return Chapter("current", "Now", intro, [period_statement(chart, chain[:i + 1]) for i in range(len(chain))])
+    return Chapter("current", "Now", intro, [period_statement(chart, chain[:i + 1], age(birthday(tree), on.date())) for i in range(len(chain))])
 
 
 def window_statement(tree: DashaTree, title: str, w: Window, over: bool = False) -> Statement:
@@ -412,22 +418,23 @@ def window_statement(tree: DashaTree, title: str, w: Window, over: bool = False)
 def _windows(chart: Chart, tree: DashaTree, on: datetime, years: int) -> list[Statement]:
     out = []
     for title, targets in (("Relationship", relationship_targets(chart)), ("Career", career_targets(chart))):
-        best = sorted(double_transits(chart, targets, on.date(), years), key=lambda w: (-len(w.targets), w.start))[:4]
+        found = [w for w in double_transits(chart, targets, on.date(), years) if age(birthday(tree), w.start) >= ADULT]
+        best = sorted(found, key=lambda w: (-len(w.targets), w.start))[:4]
         out += [window_statement(tree, title, w) for w in sorted(best, key=lambda w: w.start)]
     return out
 
 
 def _ahead(chart: Chart, tree: DashaTree, on: datetime, years: int = YEARS_AHEAD) -> Chapter:
     limit = on + timedelta(days=years * 365.25)
-    items = [period_statement(chart, [m, a]) for m in tree.periods for a in m.sub if on < a.start < limit]
+    items = [period_statement(chart, [m, a], age(birthday(tree), a.start.date())) for m in tree.periods for a in m.sub if on < a.start < limit]
     if active_periods(tree, on):
         items += _windows(chart, tree, on, years)
     return Chapter("ahead", f"The next {years} years", "Upcoming sub-periods, then the strongest transit windows.", items)
 
 
-def _headline(chart: Chart, houses: list[Chapter], now: Chapter) -> list[str]:
+def _headline(chart: Chart, houses: list[Chapter], now: Chapter, years: int) -> list[str]:
     def topics(chapters: list[Chapter]) -> str:
-        return names([_topic(int(c.id.removeprefix("house-"))) for c in chapters])
+        return names([topic(int(c.id.removeprefix("house-")), years) for c in chapters])
 
     ranked = sorted(houses, key=lambda c: c.verdict.strains - c.verdict.supports)
     out = [f"{SIGNS[chart.lagna.sign]} rising with the Moon in {SIGNS[chart.planet('Moon').sign]}. "
@@ -439,9 +446,16 @@ def _headline(chart: Chart, houses: list[Chapter], now: Chapter) -> list[str]:
     return out
 
 
+GROWN = ("career", "wealth", "relationships", "house-7", "house-10")
+
+
 def build_reading(chart: Chart, tree: DashaTree, as_of: date, gender: str = "") -> Reading:
     on = datetime.combine(as_of, datetime.min.time())
     findings, houses, now = find_yogas(chart, gender), _houses(chart), _current(chart, tree, on)
-    return Reading(as_of, _headline(chart, houses, now), [
+    years = age(birthday(tree), as_of)
+    chapters = [
         _self(chart), _career(chart, findings), _wealth(chart, findings), _relationships(chart, findings),
-        _wellbeing(chart), now, _ahead(chart, tree, on), _yogas(findings), _planets(chart), *houses])
+        _wellbeing(chart), now, _ahead(chart, tree, on), _yogas(findings), _planets(chart), *houses]
+    if years < ADULT:  # the birth chart describes a whole life, so chapters on adult subjects say so
+        chapters = [replace(c, intro=f"{LATER} {c.intro}") if c.id in GROWN else c for c in chapters]
+    return Reading(as_of, _headline(chart, houses, now, years), chapters)

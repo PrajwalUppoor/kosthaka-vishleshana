@@ -188,6 +188,11 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
   await fits.nth(2).check()
   expect(await page.getByText(`2 of ${count} fit`).isVisible(), `${size}: ticks are counted`)
   await look('so-far')
+  await page.locator('.early > summary').click()
+  const wrong = await page.locator('.dated').evaluateAll(all => all.filter(e => parseInt(e.querySelector('.when span').textContent.slice(4)) < 18)
+    .map(e => `${e.querySelector('h3').textContent} ${e.querySelector('.what > p').textContent}`).filter(t => /marriage|partner|business|career|trade/i.test(t)))
+  expect(wrong.length === 0, `${size}: no period before 18 speaks of marriage or a career ${wrong.slice(0, 2)}`)
+  await page.locator('.early > summary').click()
   const heads = await page.locator('h3.stage').evaluateAll(all => all.map(e => [e.getBoundingClientRect().height, getComputedStyle(e).backgroundColor]))
   expect(heads.length > 0 && heads.every(([tall, back]) => tall < 60 && back === 'rgba(0, 0, 0, 0)'), `${size}: the headings of life stages are plain headings (${heads.map(h => Math.round(h[0]))})`)
   await page.reload()
@@ -265,6 +270,33 @@ for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]
     await page.getByText('Birth chart (D1)').click()
     expect(await page.locator('.beside .cell').count() === 12, `${size}: the birth chart opens above the houses`)
   }
+
+  // Questions answered by rules
+  await tab('Ask')
+  const reply = page.locator('.reply'), question = page.getByLabel('Your question')
+  const put = async words => {
+    const before = await reply.count()
+    await question.fill(words)
+    await question.press('Enter')
+    await page.waitForFunction(n => document.querySelectorAll('.reply').length === n + 1, before)
+    return reply.first().locator('h3').first().innerText()
+  }
+  const first = await put('When will I get a job?')
+  expect(/\d{4}|No clear time/.test(first), `${size}: the agent answers when (${first})`)
+  await reply.first().getByText('How this was worked out').click()
+  expect(await reply.first().locator('ol li').count() === 3, `${size}: it shows its three steps`)
+  await reply.first().getByText('What it rests on').click()
+  expect(await reply.first().locator('.statement').count() >= 3, `${size}: it shows its sources`)
+  await look('ask')
+  await put('why?')
+  expect((await reply.first().innerText()).includes('Understood as: Work, asking why'), `${size}: a follow-up keeps the subject`)
+  expect(await put('When will I get a job?') === first, `${size}: the same question gets the same answer`)
+  expect(/did not recognise/.test(await put('What is the weather?')), `${size}: an unknown question gets no guess`)
+  const offers = await page.locator('.ask .filters button').count()
+  await page.locator('.ask .filters button').first().click()
+  await page.waitForFunction(() => document.querySelectorAll('.reply').length === 5)
+  expect(offers === 4, `${size}: it offers questions it can answer`)
+  expect(/talk to someone/.test(await put('I want to die')) && await page.locator('.ask .filters button').count() === 0, `${size}: someone in danger gets help and no chart questions`)
 
   // Three layers in 3D
   expect(!asked.some(u => /Layers-/.test(u)), `${size}: three.js is not fetched before it is needed`)

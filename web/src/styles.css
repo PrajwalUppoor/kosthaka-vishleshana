@@ -123,6 +123,20 @@ legend { font-weight: 600; padding: 0 .375rem; }
 .questions h2 { margin-bottom: .75rem; }
 .questions .why { padding-bottom: 1rem; }
 
+/* Questions to the chart */
+.ask { display: grid; gap: 1.5rem; max-width: 46rem; grid-template-columns: minmax(0, 1fr); }
+.ask form { gap: .5rem; }
+.ask label { font-weight: 600; }
+.ask .filters { margin-top: .5rem; }
+.ask .filters button { text-align: left; }
+.ask-row { display: flex; gap: .5rem; }
+.reply { display: grid; gap: .5rem; padding: 1.5rem 0; border-top: 1px solid var(--line); }
+.reply .asked { width: fit-content; max-width: 90%; padding: .5rem .875rem; border-radius: 4px; background: var(--ink); color: #fff; }
+.reply > h3 { font: 600 1.5rem/1.3 var(--serif); }
+.reply > h3 + p { font: 400 1.125rem/1.6 var(--serif); }
+.reply ol { margin: 0; padding-left: 1.5rem; }
+.reply li .hint { display: block; }
+
 /* Life by date */
 .life { display: grid; gap: 2.5rem; grid-template-columns: minmax(0, 1fr); }
 .life header { display: grid; gap: .5rem; }

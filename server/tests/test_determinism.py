@@ -15,6 +15,7 @@ import sys
 sys.path[:0] = ['.', 'tests']
 from datetime import date
 from celebrities import EXAMPLES
+from jyotish.agent.agent import answer
 from jyotish.calc.chart import compute_chart
 from jyotish.calc.dasha import dasha_tree
 from jyotish.calc.sensitivity import sensitivity
@@ -32,7 +33,8 @@ for e in list(EXAMPLES.values())[:6]:
     reading = build_reading(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), e.gender)
     day = read_day(chart, dasha_tree(chart, e.birth), date(2026, 1, 1), 5.5)
     print(ascii((chart, reading, read_layers(chart, dasha_tree(chart, e.birth), day), build_life(chart, dasha_tree(chart, e.birth), reading, e.birth.local.date()), read_vargas(chart),
-                 vimsopaka(chart), day)))
+                 vimsopaka(chart), day,
+                 [answer(q, chart, dasha_tree(chart, e.birth), date(2026, 1, 1), e.birth.local.date(), 5.5) for q in ('When will I get a job?', 'mariage', 'who am i')])))
 print(ascii((sensitivity(e.birth), compare(charts[0], charts[1], date(2026, 1, 1)))))
 """
 

@@ -127,6 +127,7 @@ GLOSSARY = {
     "Mahadasha": "A major period, lasting 6 to 20 years.",
     "Antardasha": "A sub-period within a Mahadasha.",
     "Pratyantardasha": "A sub-sub-period, from about a week to seven months.",
+    "Desa-Kala-Patra": "Place, time and person. A reading has to be fitted to where someone lives, their age and their situation.",
     "Yoga": "A planetary combination with a named effect.",
     "Raja yoga": "A combination linked with position and recognition.",
     "Dhana yoga": "A combination linked with wealth.",

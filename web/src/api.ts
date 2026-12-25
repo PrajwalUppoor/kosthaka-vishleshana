@@ -12,7 +12,7 @@ export interface Place { name: string; town: string; area: string; also: string;
 export interface Meta {
   engine: string; ayanamsha: string; node: string; houses: string
   signs: { name: string; english: string; lord: string }[]
-  house_topics: Record<string, string>; glossary: Record<string, string>; timezones: string[]
+  house_topics: Record<string, string>; glossary: Record<string, string>; questions: string[]; timezones: string[]
   first_day: string; last_day: string; years_ahead: number; sav_low: number; sav_high: number
   vargas: { code: string; name: string; purpose: string; in_bphs: boolean }[]
 }
@@ -83,6 +83,10 @@ export interface TransitWindow { start: string; end: string; targets: string[]; 
 export interface Timeline {
   as_of: string; dasha: { lord_at_birth: string; balance_years: number; periods: Period[] }
   active: string[]; windows: { relationship: TransitWindow[]; career: TransitWindow[] }
+}
+export interface Reply {
+  question: string; understood: string; title: string; text: string; rule: string; about: string; on: string
+  steps: { why: string; found: string; rule: string }[]; statements: Statement[]; next: string[]
 }
 export interface Day {
   as_of: string; moment: string; chapter: Chapter
@@ -161,7 +165,8 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     if (method === 'DELETE') return dropUnsaved(id) as T
     const details = method === 'PUT' ? body : unsavedDetails(id)
     if (!details) throw new ApiError('This chart was not saved, and its details are no longer in this browser tab.', 404)
-    const data = await send<Person & { person?: Person }>(`/analyse/${view}?${query}`, { method: 'POST', body: details, signal })
+    const data = await send<Person & { person?: Person }>(`/analyse/${view}?${query}`,
+      { method: 'POST', body: view === 'ask' ? { ...body as object, person: details } : details, signal })
     if (method === 'PUT') keepUnsaved(details as Details, id)
     return (view === 'person' ? { ...data, id } : data.person ? { ...data, person: { ...data.person, id } } : data) as T
   }

@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-ro
 import {
   api, bornAt, offset, useApi, type AnyChart, type ApiError, type ChartView, type Life, type Person, type Reading, type Rising, type Untimed,
 } from './api'
+import { Ask } from './Ask'
 import { DateField, today } from './DateField'
 import { Ahead, SoFar } from './Life'
 import { Divisions, Overview } from './Overview'
@@ -17,7 +18,7 @@ import { dropUnsaved, isUnsaved, unsavedDetails } from './unsaved'
 import { Workings } from './Workings'
 
 const Layers = lazy(() => import('./Layers')) // brings three.js, so it is fetched only when opened
-const TABS = [['', 'You'], ['past', 'So far'], ['ahead', 'What’s ahead'], ['reading', 'Life areas'], ['layers', 'Layers'], ['transits', 'Today'], ['houses', 'Details']]
+const TABS = [['', 'You'], ['past', 'So far'], ['ahead', 'What’s ahead'], ['reading', 'Life areas'], ['layers', 'Layers'], ['ask', 'Ask'], ['transits', 'Today'], ['houses', 'Details']]
 const DETAILS = [['houses', 'Houses and yogas'], ['charts', 'Divisional charts'], ['timing', 'All periods'], ['workings', 'Workings']]
 const UNDATED = ['reading', 'houses', 'charts', 'workings'] // these do not change with the date
 
@@ -104,6 +105,7 @@ function ChartPage({ view, tab }: { view: ChartView; tab: string }) {
       : tab === 'timing' ? <Timing id={person.id} on={on} />
       : tab === 'transits' ? <Transits id={person.id} date={on ?? today()} lagna={chart.lagna.sign} tzOffset={person.tz_offset} onDate={setDate} />
       : tab === 'layers' ? <Suspense fallback={<Loading />}><Layers id={person.id} query={asOf} /></Suspense>
+      : tab === 'ask' ? <Ask id={person.id} query={asOf} />
       : problem ? <Problem error={problem} retry={() => { reading.reload(); life.reload() }} />
       : !reading.data || !life.data ? <Loading />
       : tab === 'past' ? <SoFar key={person.id} id={person.id} life={life.data} />

@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo, available_timezones
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..constants import FIRST_DAY
+from ..constants import FIRST_DAY, NINE
 from ..storage.people import Person
 
 ZONES = available_timezones()
@@ -79,3 +79,14 @@ class PersonIn(BaseModel):
         moment = self.local if self.time_known else self.birth_date
         return Person(name=self.name, gender=self.gender, birth_local=moment.isoformat(), place=self.place,
                       lat=self.lat, lon=self.lon, timezone=self.timezone, tz_offset=self.offset, notes=self.notes)
+
+
+class AskIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    question: str = Field(min_length=1, max_length=300)
+    about: str = Field(default="", pattern=r"^([a-z]{0,20}|house-([1-9]|1[0-2])|planet-(" + "|".join(NINE) + "))$")  # subject of the question before
+
+
+class UnsavedAskIn(AskIn):
+    person: PersonIn

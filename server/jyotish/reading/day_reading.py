@@ -11,8 +11,8 @@ from ..rules.finding import rao
 from ..rules.gochara import (FROM_MOON, UNDECIDED, VEDHA, kakshya_lord, latta, murthi, obstructors,
                              supported_kakshya, tara)
 from ..rules.yogas import names
-from .builder import Chapter, Statement, lean, the, verdict
-from .vocabulary import TOPICS
+from .builder import Chapter, Statement, birthday, lean, the, verdict
+from .stages import age, aged_note, gist_for, topic
 
 NOON = 12
 INTRO = ("Each planet is judged by its place from the birth Moon, its Ashtakavarga points, and the stars it touches. "
@@ -40,7 +40,7 @@ class _Tally:
 
 
 def _planet(chart: Chart, bodies: dict[str, SkyBody], houses: dict[str, int], jd: float, name: str,
-            periods: list[str]) -> Statement:
+            periods: list[str], years: int) -> Statement:
     body, moon, tally = bodies[name], chart.planet("Moon"), _Tally()
     birth_star, house = NAKSHATRAS.index(moon.nakshatra), houses[name]
     subject = the(name)[0].upper() + the(name)[1:]
@@ -85,15 +85,16 @@ def _planet(chart: Chart, bodies: dict[str, SkyBody], houses: dict[str, int], jd
     if name == "Saturn" and house in (12, 1, 2):
         tally.add(None, "Saturn in the 12th, 1st or 2nd from the Moon is commonly called Sade Sati")
 
+    tally.notes += aged_note(years)
     tone = lean(len(tally.plus), len(tally.minus))
     evidence, counter = (([*tally.notes, *tally.minus], tally.plus) if tone == "challenging" else
                          ([*tally.notes, *tally.plus], tally.minus))
     held = " Its help is held back today." if blocked else ""
     ruled = chart.planet(name).rules if name in SEVEN else []
-    topics = list(dict.fromkeys(TOPICS[h] for h in (body.house, *ruled, chart.planet(name).house)))
+    topics = list(dict.fromkeys(topic(h, years) for h in (body.house, *ruled, chart.planet(name).house)))
     weight = f" As lord of the running {DASHA_LEVELS[periods.index(name)]}, it counts for more." if name in periods else ""
     return Statement(f"{name} in the {ordinal(house)} from the birth Moon",
-                     f"{subject} here is linked with {gist}.{held} In this chart it touches {names(topics)}.{weight}",
+                     f"{subject} here is linked with {gist_for(gist, years)}.{held} In this chart it touches {names(topics)}.{weight}",
                      tone, evidence, rao("sections 25.2-25.5 and 26.2-26.7; vedha also in the BPHS 31 notes, "
                                "Ashtakavarga in transit also in the BPHS 66.17-19 notes"), counter)
 
@@ -117,6 +118,6 @@ def read_day(chart: Chart, tree: DashaTree, on: date, tz_offset: float) -> Day:
     houses = {b.name: house_from(b.sign, chart.planet("Moon").sign) for b in bodies}
     periods = [p.lord for p in active_periods(tree, moment)]
     order = list(dict.fromkeys((*periods, "Moon", *NINE)))  # section 25.2: the dasha lord's transit matters most
-    planets = [_planet(chart, by_name, houses, jd, name, periods) for name in order]
+    planets = [_planet(chart, by_name, houses, jd, name, periods, age(birthday(tree), on)) for name in order]
     return Day(on, moment, bodies, moves(on, tz_offset),
                Chapter("day", "Transits of the day", INTRO, [*planets, _kakshyas(chart, by_name)], verdict(planets)))

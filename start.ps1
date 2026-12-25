@@ -18,6 +18,10 @@ if (-not (Test-Path $python)) {
     py -3 -m venv (Join-Path $server '.venv'); Assert-Success 'Creating the Python environment'
     & $python -m pip install -r (Join-Path $server 'requirements.txt'); Assert-Success 'Installing Python packages'
 }
+& $python -c "import sys, importlib.util as u; sys.exit(u.find_spec('zen') is None)"
+if ($LASTEXITCODE -ne 0) {  # set up before the Ask page needed this package
+    & $python -m pip install -r (Join-Path $server 'requirements.txt'); Assert-Success 'Installing Python packages'
+}
 if ($Rebuild -or -not (Test-Path (Join-Path $web 'dist\index.html'))) {
     Push-Location $web
     try {

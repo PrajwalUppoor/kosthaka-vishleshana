@@ -36,8 +36,8 @@ export function SoFar({ life, id }: { life: Life; id: string }) {
   return <div className="life">
     <header>
       <h2>So far</h2>
-      <p className="measure">Your life periods by age, with the themes tradition gives them. Tick what fits and leave what does not.
-        For childhood, read them as themes of the family around you.</p>
+      <p className="measure">Your life periods by age, with the themes tradition gives them, worded for the age you were. Tick what fits and leave what does not.</p>
+      <p className="measure hint"><Explained text="The chart knows your age, but not where you live or your situation. Weigh those yourself, as the rule of Desa-Kala-Patra asks." /></p>
     </header>
     {later.length > 0 && <div className="fit" role="status">
       <strong>{fits} of {later.length} fit</strong><progress value={fits} max={later.length} aria-hidden="true" />

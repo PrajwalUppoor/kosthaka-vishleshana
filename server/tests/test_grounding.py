@@ -135,7 +135,7 @@ def test_limits_are_written_in_one_place():
 
 def test_nothing_in_the_calculation_is_random_or_reads_the_clock():
     root = Path(__file__).parents[1] / "jyotish"
-    files = [f for d in ("calc", "rules", "reading") for f in (root / d).glob("*.py")]
+    files = [f for d in ("calc", "rules", "reading", "agent") for f in (root / d).glob("*.py")]
     found = [(f.name, m[0]) for f in files
              for m in re.finditer(r"import random|\.now\(|\.today\(|time\.time|urllib|requests|httpx|openai|anthropic",
                                   f.read_text(encoding="utf-8"))]

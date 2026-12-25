@@ -7,7 +7,7 @@
 - Gochara: the same statements as the day's transits, kept to the planets that reach this bhava.
 The outcome puts the three together with one fixed rule. That rule is common practice, and no text used here states it.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from ..calc.chart import Chart, Planet
@@ -18,8 +18,9 @@ from ..calc.vargas import VARGAS
 from ..constants import DASHA_LEVELS, NODES, SEVEN, SIGNS, ordinal
 from ..rules.finding import TRADITION, Finding, Tone, bphs, icas
 from ..rules.yogas import find_yogas, names, strains
-from .builder import Chapter, Statement, Verdict, _in, _strengths, lean, period_houses, the, varga_statement, verdict
+from .builder import Chapter, Statement, Verdict, _in, _strengths, birthday, lean, period_houses, the, varga_statement, verdict
 from .day_reading import Day
+from .stages import ADULT, REF, age
 from .varga_reading import _house, _shashtiamsas, _tally, read_vargas
 from .vocabulary import HOUSES
 
@@ -291,6 +292,21 @@ def _outcome(chart: Chart, house: int, tree: DashaTree, day: Day, layers: list[L
     return Outcome(answer, _TITLES[answer], f"{charts} {now}{end}", _timing(chart, house, tree, day))
 
 
+GROWN = {7: "marriage and business", 10: "a career"}  # subjects that belong to adult life
+
+
+def _for_age(outcome: Outcome, house: int, years: int) -> Outcome:
+    """Kala: what a chart promises for adult life is not a yes for a child today."""
+    if years >= ADULT or house not in GROWN:
+        return outcome
+    subject = GROWN[house]
+    answer = "later" if outcome.answer == "yes" else outcome.answer
+    text = (f"The charts support this bhava, but {subject} belong{'s' if house == 10 else ''} to adult life. Read it as a promise for later, not for age {max(years, 0)}."
+            if answer == "later" else f"{outcome.text} {subject[0].upper()}{subject[1:]} belong{'s' if house == 10 else ''} to adult life, so this is not about age {max(years, 0)}.")
+    timing = replace(outcome.timing, evidence=[*outcome.timing.evidence, f"The answer is read for the age ({REF})"])
+    return Outcome(answer, _TITLES[answer], text, timing)
+
+
 def _timing(chart: Chart, house: int, tree: DashaTree, day: Day) -> Statement:
     chain = active_periods(tree, day.moment)
     linked = [(p, level) for p, level in zip(chain, DASHA_LEVELS) if house in period_houses(chart, p.lord)]
@@ -310,5 +326,5 @@ def read_layers(chart: Chart, tree: DashaTree, day: Day, gender: str = "") -> La
     for house in range(1, 13):
         layers = [_birth(chart, house, findings), _varga(chart, house, readings), _gochara(chart, house, day)]
         out.append(Bhava(house, HOUSES[house][0], HOUSES[house][1], chart.lord_of(house).name, layers,
-                         _outcome(chart, house, tree, day, layers)))
+                         _for_age(_outcome(chart, house, tree, day, layers), house, age(birthday(tree), day.as_of))))
     return Layers(day.as_of, out)

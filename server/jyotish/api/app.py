@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import ENGINE_VERSION
+from ..agent.agent import STARTERS, answer
 from ..calc.chart import compute_chart
 from ..calc.dasha import active_periods, dasha_tree
 from ..calc import ephemeris as eph
@@ -35,7 +36,7 @@ from ..storage.places import search
 from .access import Access, Limiter, from_another_site, visitor
 from .account import current_owner
 from .account import router as account_router
-from .schemas import ZONES, PersonIn
+from .schemas import ZONES, AskIn, PersonIn, UnsavedAskIn
 
 WEB = Path(__file__).parents[3] / "web" / "dist"
 router = APIRouter(prefix="/api/v1")
@@ -62,7 +63,7 @@ def on_date(as_of: date | None = Query(None, ge=FIRST_DAY, le=LAST_DAY)) -> date
 def meta():
     return {"engine": ENGINE_VERSION, "ayanamsha": AYANAMSHA, "node": NODE_TYPE, "houses": "Whole sign",
             "signs": [{"name": s, "english": e, "lord": l} for s, e, l in zip(SIGNS, SIGNS_EN, SIGN_LORDS)],
-            "house_topics": {h: v[0] for h, v in HOUSES.items()}, "glossary": GLOSSARY,
+            "house_topics": {h: v[0] for h, v in HOUSES.items()}, "glossary": GLOSSARY, "questions": STARTERS,
             "vargas": [{"code": c, "name": v.name, "purpose": v.purpose, "in_bphs": v.in_bphs} for c, v in VARGAS.items()],
             "first_day": FIRST_DAY, "last_day": LAST_DAY, "years_ahead": YEARS_AHEAD, "sav_low": SAV_LOW, "sav_high": SAV_HIGH,
             "timezones": sorted(ZONES)}
@@ -162,6 +163,18 @@ def get_layers(found: Person = Depends(person), as_of: date = Depends(on_date)):
     return read_layers(chart, tree, read_day(chart, tree, as_of, found.tz_offset), found.gender)
 
 
+def _ask(found: Person, data: AskIn, as_of: date):
+    chart = compute_chart(_timed(found).birth)
+    return answer(data.question, chart, dasha_tree(chart, found.birth), as_of, found.birth.local.date(), found.tz_offset, found.gender,
+                  found.name, data.about)
+
+
+@router.post("/people/{person_id}/ask")
+def ask(data: AskIn, found: Person = Depends(person), as_of: date = Depends(on_date)):
+    """Questions are personal, so they travel in the body and are not stored."""
+    return _ask(found, data, as_of)
+
+
 def _match(a: Person, b: Person, as_of: date) -> dict:
     return {"bride": a, "groom": b, "match": compare(compute_chart(_timed(a).birth), compute_chart(_timed(b).birth), as_of)}
 
@@ -243,6 +256,11 @@ def analyse_day(found: Person = Depends(unsaved), as_of: date = Depends(on_date)
 @router.post("/analyse/layers")
 def analyse_layers(found: Person = Depends(unsaved), as_of: date = Depends(on_date)):
     return get_layers(found, as_of)
+
+
+@router.post("/analyse/ask")
+def analyse_ask(data: UnsavedAskIn, as_of: date = Depends(on_date), _: None = Depends(analyst)):
+    return _ask(data.person.to_person(), data, as_of)
 
 
 @router.post("/analyse/match")

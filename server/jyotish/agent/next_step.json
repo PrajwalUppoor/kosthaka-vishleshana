@@ -1,0 +1,109 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "facts",
+   "targetId": "table",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "table",
+   "targetId": "result",
+   "type": "edge"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "facts",
+   "type": "inputNode",
+   "name": "Facts",
+   "position": {
+    "x": 80,
+    "y": 160
+   }
+  },
+  {
+   "id": "table",
+   "type": "decisionTableNode",
+   "name": "Next step",
+   "position": {
+    "x": 380,
+    "y": 160
+   },
+   "content": {
+    "hitPolicy": "first",
+    "inputs": [
+     {
+      "id": "guard",
+      "name": "Guard",
+      "field": "guard"
+     },
+     {
+      "id": "kind",
+      "name": "Kind",
+      "field": "kind"
+     },
+     {
+      "id": "fits",
+      "name": "Fits",
+      "field": "fits"
+     },
+     {
+      "id": "ask",
+      "name": "Ask",
+      "field": "ask"
+     },
+     {
+      "id": "done",
+      "name": "Done",
+      "field": "done"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "rule",
+      "name": "Rule",
+      "field": "rule"
+     },
+     {
+      "id": "do",
+      "name": "Do",
+      "field": "do"
+     },
+     {
+      "id": "why",
+      "name": "Why",
+      "field": "why"
+     }
+    ],
+    "rules": [
+  {"_id": "stop", "guard": "$ != \"\"", "kind": "", "fits": "", "ask": "", "done": "", "rule": "\"stop\"", "do": "\"answer\"", "why": "\"This is not a question for a chart.\""},
+  {"_id": "not-understood", "guard": "", "kind": "\"none\"", "fits": "", "ask": "", "done": "", "rule": "\"not-understood\"", "do": "\"answer\"", "why": "\"No subject was recognised, so nothing is guessed.\""},
+  {"_id": "person", "guard": "", "kind": "\"self\"", "fits": "", "ask": "", "done": "not contains($, 'read_character')", "rule": "\"person\"", "do": "\"read_character\"", "why": "\"The question is about the person, so read the rising sign and the Moon.\""},
+  {"_id": "planet", "guard": "", "kind": "\"planet\"", "fits": "", "ask": "", "done": "not contains($, 'read_planet')", "rule": "\"planet\"", "do": "\"read_planet\"", "why": "\"The question names a planet, so read that planet.\""},
+  {"_id": "yogas", "guard": "", "kind": "\"yogas\"", "fits": "", "ask": "", "done": "not contains($, 'read_yogas')", "rule": "\"yogas\"", "do": "\"read_yogas\"", "why": "\"The question is about yogas, so list the ones in this chart.\""},
+  {"_id": "kuja", "guard": "", "kind": "\"kuja\"", "fits": "", "ask": "", "done": "not contains($, 'check_kuja')", "rule": "\"kuja\"", "do": "\"check_kuja\"", "why": "\"The question is about Kuja dosha, so test for it.\""},
+  {"_id": "sade-sati", "guard": "", "kind": "\"sadesati\"", "fits": "", "ask": "", "done": "not contains($, 'check_sade_sati')", "rule": "\"sade-sati\"", "do": "\"check_sade_sati\"", "why": "\"The question is about Sade Sati, so follow Saturn against the birth Moon.\""},
+  {"_id": "today", "guard": "", "kind": "\"today\"", "fits": "", "ask": "", "done": "not contains($, 'read_day')", "rule": "\"today\"", "do": "\"read_day\"", "why": "\"The question is about the day, so read its transits.\""},
+  {"_id": "period", "guard": "", "kind": "\"period\"", "fits": "", "ask": "", "done": "not contains($, 'read_period')", "rule": "\"period\"", "do": "\"read_period\"", "why": "\"The question is about a time of life, so read the running period.\""},
+  {"_id": "charts", "guard": "", "kind": "\"house\"", "fits": "", "ask": "", "done": "not contains($, 'read_charts')", "rule": "\"charts\"", "do": "\"read_charts\"", "why": "\"Start with the promise: the birth chart, its divisional chart and the transits.\""},
+  {"_id": "too-young", "guard": "", "kind": "\"house\"", "fits": "\"no\"", "ask": "", "done": "", "rule": "\"too-young\"", "do": "\"answer\"", "why": "\"This subject belongs to adult life, so no dates are looked for.\""},
+  {"_id": "timing", "guard": "", "kind": "\"house\"", "fits": "", "ask": "\"when\", \"year\"", "done": "not contains($, 'find_times')", "rule": "\"timing\"", "do": "\"find_times\"", "why": "\"The question asks about time, so look for periods and windows on this subject.\""},
+  {"_id": "detail", "guard": "", "kind": "\"house\"", "fits": "", "ask": "\"about\"", "done": "not contains($, 'read_verses')", "rule": "\"detail\"", "do": "\"read_verses\"", "why": "\"The question is open, so add what the texts say about this house and its lord.\""},
+  {"_id": "enough", "guard": "", "kind": "", "fits": "", "ask": "", "done": "", "rule": "\"enough\"", "do": "\"answer\"", "why": "\"The facts needed are in, so choose the answer.\""}
+ ]
+   }
+  },
+  {
+   "id": "result",
+   "type": "outputNode",
+   "name": "Result",
+   "position": {
+    "x": 680,
+    "y": 160
+   }
+  }
+ ]
+}

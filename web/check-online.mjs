@@ -71,7 +71,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await look('guest-form')
   await page.getByRole('button', { name: 'Open chart' }).click()
   await page.locator('.lines').waitFor()
-  expect(await page.getByText('Not saved.').isVisible(), `${size}: an unsaved chart says so`)
+  expect(await page.getByText(/^Not saved\./).isVisible(), `${size}: an unsaved chart says so`)
   await look('chart')
   await page.getByRole('button', { name: 'North Indian' }).click()
   await page.locator('.north-chart').scrollIntoViewIfNeeded()
@@ -85,7 +85,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await page.locator('.share img').waitFor()
   await look('share')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
-  for (const [name, ready, part] of [['So far', '.dated'], ['What’s ahead', '.plot'], ['Life areas', '.chapter'], ['Layers', '.layer-list'], ['Today', '.varga-reading .statement'], ['Details', '.chapter'],
+  for (const [name, ready, part] of [['So far', '.dated'], ['What’s ahead', '.plot'], ['Life areas', '.chapter'], ['Layers', '.layer-list'], ['Ask', '.ask form'], ['Today', '.varga-reading .statement'], ['Details', '.chapter'],
     ['Details', '.varga-reading .statement', 'Divisional charts'], ['Details', '.sub-periods em', 'All periods'], ['Details', '.points', 'Workings']]) {
     if (!part) await tab(name)
     else await page.getByRole('navigation', { name: 'Details' }).getByRole('link', { name: part }).click()
@@ -95,7 +95,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
       const seen = await e.evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 })
       expect(seen, `${size}: ${part ?? name} is in view among its tabs`)
     }
-    expect(await page.getByText('Not saved.').isVisible(), `${size}: ${part ?? name} still says the chart is not saved`)
+    expect(await page.getByText(/^Not saved\./).isVisible(), `${size}: ${part ?? name} still says the chart is not saved`)
     await look((part ?? name).toLowerCase().replace(/\W+/g, '-'))
   }
   if (phone) {
@@ -147,7 +147,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await page.getByRole('button', { name: 'I have kept it' }).click()
   await page.getByRole('button', { name: 'Save this person' }).click()
   await page.getByRole('button', { name: 'Delete' }).waitFor()
-  expect(await page.getByText('Not saved.').count() === 0, `${size}: signing up returns to the chart and saves it`)
+  expect(await page.getByText(/^Not saved\./).count() === 0, `${size}: signing up returns to the chart and saves it`)
   const saved = page.url()
   await main('People').click()
   await page.getByRole('heading', { name: 'People' }).waitFor()
@@ -161,7 +161,7 @@ for (const [size, width, height] of [['wide', 1280, 900], ['phone', 390, 844], [
   await fill('Not Kept', '2 Feb 2001')
   await look('form')
   await page.getByRole('button', { name: 'Open without saving' }).click()
-  await page.getByText('Not saved.').waitFor()
+  await page.getByText(/^Not saved\./).waitFor()
   await page.getByRole('button', { name: 'Discard' }).click()
   await page.getByRole('heading', { name: 'People' }).waitFor()
   expect(await page.getByText('Not Kept').count() === 0, `${size}: a discarded chart is gone`)
